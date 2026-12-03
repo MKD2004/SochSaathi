@@ -3,8 +3,8 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 3 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
-- **Last updated:** 2026-12-03 23:15 IST
+- **Current phase:** Phase 4 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Last updated:** 2026-12-03 23:34 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -28,11 +28,11 @@ Legend: `[ ]` todo · `[x]` done · `[!]` blocked · `[~]` cut (with reason)
 ---
 
 ## Phase 0 — Prerequisites (user) · latest finish Thu 22:15
-- [ ] Gemini API key obtained; current vision-capable model name confirmed in Google's docs — key in `backend/.env`, `gemini-3.8-flash` set; test calls on 2026-12-03 returned 503 (high demand), no successful call yet
+- [x] Gemini API key obtained; current vision-capable model name confirmed in Google's docs — done 2026-12-03 23:34: key works (model list + OCR calls succeed); `gemini-3.8-flash` still 503s, so calls fall back to `gemini-3.6-flash` (see Decisions log)
 - [x] Public GitHub repo created: github.com/MKD2004/SochSaathi
 - [x] `CLAUDE.md`, `CHECKPOINT.md`, `docs/PRD.md`, `docs/architecture.md` committed — done 2026-12-03, commit 55db728
 - [ ] Sample photos in `samples/` (handwritten, phone camera):
-  - [ ] `demo_two_breaks.jpg` — `2(x+3)=14` → `2x+3=14` → `2x=14+3` → `2x=17` → `x=8.5`
+  - [x] `demo_two_breaks.jpg` — done 2026-12-03 23:27 (upright copy; original kept as `demo_two_breaks_upside_down.jpeg`, rotated 180°) — `2(x+3)=14` → `2x+3=14` → `2x=14+3` → `2x=17` → `x=8.5`
   - [ ] `blank.jpg` — question only
   - [ ] `long_route.jpg` — `2x−6=0` → `2x−6+6=0+6` → `2x=6` → `x=3`
   - [ ] `quadratic_divide.jpg` — `x²=3x` → `x=3`
@@ -73,12 +73,12 @@ git grep -n "AIza" || echo "no keys"                                            
 
 ---
 
-## Phase 3 — OCR + confirm · budget 1 h · latest finish Fri 01:45
-- [ ] `ocr.py`: Gemini vision call with JSON schema → `{question, steps[{latex, box_2d}], annotations}`
-- [ ] Schema-invalid output → retry once → error to client
-- [ ] `POST /api/sessions` (upload) and `POST /api/sessions/{id}/confirm`
-- [ ] Confirm marks lines whose parse is UNKNOWN
-- [ ] JSON session store in `backend/data/sessions/`
+## Phase 3 — OCR + confirm ✅ · budget 1 h · latest finish Fri 01:45
+- [x] `ocr.py`: Gemini vision call with JSON schema → `{question, steps[{latex, box_2d}], annotations}` — done 2026-12-03 23:34, commit a6b0d9d
+- [x] Schema-invalid output → retry once → error to client — done 2026-12-03 23:34, commit a6b0d9d
+- [x] `POST /api/sessions` (upload) and `POST /api/sessions/{id}/confirm` — done 2026-12-03 23:34, commit a6b0d9d
+- [x] Confirm marks lines whose parse is UNKNOWN — done 2026-12-03 23:34, commit a6b0d9d
+- [x] JSON session store in `backend/data/sessions/` — done 2026-12-03 23:34, commit a6b0d9d
 
 **Verify:** upload `samples/demo_two_breaks.jpg` via curl → 5 lines returned with plausible boxes; confirm → 2 Breaks at lines 1 and 2.
 
@@ -192,3 +192,9 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-03 23:15 | Variable in a denominator, root of the variable, >1 variable, or equation-vs-expression pairs → UNKNOWN | Conservative domain handling (§0.2: never punish a parser limitation); in-scope linear/quadratic work is unaffected |
 | 2026-12-03 23:15 | Jump decomposition generates single-operation *erroneous* lines from prev and keeps one that validly reaches the student's line; it also records `jump_misconception` | Matches §3.4 ("which intermediate, with a plausible error, leads to the student's line"); the label is a hint for `diagnose.py` in Phase 5, which still owns labelling |
 | 2026-12-03 23:15 | A step is "complete" when the last readable line is `x = <number>` (either side) or a solution set; otherwise a trailing Stall is added at that line | Needed to decide when to add a Stall (§3.4) |
+| 2026-12-03 23:34 | New `app/llm.py`: the single Gemini wrapper (JSON schema output, Pydantic validation, schema-invalid → retry once, 503/429 → backoff then `GEMINI_FALLBACK_MODELS`, 2-min cooldown for an overloaded model, key scrubbed from errors) | `gemini-3.8-flash` returned 503 all evening; `gemini-3.6-flash` answers in ~2 s. One wrapper keeps the retry/fallback policy in one tested place for OCR, intent, diagnose and render |
+| 2026-12-03 23:34 | OCR schema adds `rotation_degrees` and `question_box_2d`; a rotated page is rotated in code and read again | The sample photo was upside down with no EXIF tag; re-reading makes the boxes match the upright image shown to the student |
+| 2026-12-03 23:34 | New `app/store.py` (session JSON + uploaded image under `backend/data/`); session ids are uuid4 hex and validated before any path is built | Session store from §1; id check prevents path traversal |
+| 2026-12-03 23:34 | Confirm returns `needs_rewrite` + the unreadable lines; the student may resend with `force: true`, and those lines become unverified (never breaks) | §3.4 "Handling UNKNOWN" at the confirm screen |
+| 2026-12-03 23:34 | Added `GET /api/sessions/{id}/image`; `session.py` already builds units from the analysis (Breaks in order + trailing Stall), first unit ACTIVE | The tutor screen needs the upright photo; confirm must return units (Phase 3 verify). First tutor message is still Phase 5 (`message: null` until then) |
+| 2026-12-03 23:34 | Added `pillow` to requirements | Image validation, EXIF orientation, rotation |

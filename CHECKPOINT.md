@@ -3,8 +3,8 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 5 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
-- **Last updated:** 2026-12-03 23:56 IST
+- **Current phase:** Phase 5, waiting on the real-Gemini verify (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Last updated:** 2026-12-04 00:28 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -97,14 +97,14 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 5 — LLM layer + leak guard · budget 2 h · latest finish Fri 11:00
-- [ ] `intent.py`: JSON schema `{intent, math_lines[]}` with the 5 fixed labels
-- [ ] `diagnose.py`: deterministic rules in `taxonomy.py` first; LLM fallback with fixed taxonomy / `other`
-- [ ] Code generators: L3 test value / reverse-check, L4 parallel example templates per misconception (SymPy-checked), L5 micro-step, reveal, transfer question
-- [ ] `render.py`: prompts in `prompts/`; maths only via slots inserted after generation
-- [ ] `leak_guard.py`: number allowlist (digits, fractions, decimals, EN/HI/Hinglish number words), expression check vs `protected` + solution set, one retry then template
-- [ ] `templates/`: safe fallback message per level × language
-- [ ] `POST /api/sessions/{id}/reply` wired end-to-end
-- [ ] `tests/test_leak_guard.py`: "x equals 4", "the value is four", "divide 8 by 2", "x = 8/2", "चार", "chaar" rejected; question/student numbers allowed; parallel example allowed; double failure → template
+- [x] `intent.py`: JSON schema `{intent, math_lines[]}` with the 5 fixed labels — done 2026-12-04 00:28, commit b47961e
+- [x] `diagnose.py`: deterministic rules in `taxonomy.py` first; LLM fallback with fixed taxonomy / `other` — done 2026-12-04 00:28, commit b47961e
+- [x] Code generators: L3 test value / reverse-check, L4 parallel example templates per misconception (SymPy-checked), L5 micro-step, reveal, transfer question — done 2026-12-04 00:28, commit b47961e
+- [x] `render.py`: prompts in `prompts/`; maths only via slots inserted after generation — done 2026-12-04 00:28, commit b47961e
+- [x] `leak_guard.py`: number allowlist (digits, fractions, decimals, EN/HI/Hinglish number words), expression check vs `protected` + solution set, one retry then template — done 2026-12-04 00:28, commit b47961e
+- [x] `templates/`: safe fallback message per level × language — done 2026-12-04 00:28, commit b47961e
+- [!] `POST /api/sessions/{id}/reply` wired end-to-end — wired and tested with template rendering (b47961e); real-Gemini run BLOCKED: all models 503/429 at 00:20 (see Blockers)
+- [x] `tests/test_leak_guard.py`: "x equals 4", "the value is four", "divide 8 by 2", "x = 8/2", "चार", "chaar" rejected; question/student numbers allowed; parallel example allowed; double failure → template — done 2026-12-04 00:28, commit b47961e
 
 **Verify:** `pytest -q` → all pass; a scripted real-LLM conversation on the demo photo reaches `x = 4` with no leak.
 
@@ -178,7 +178,7 @@ git grep -n "AIza" || echo "no keys"                                            
 ## Blockers
 | Date / time | Phase | Blocker | Resolution |
 |---|---|---|---|
-| | | | |
+| 2026-12-04 00:20 | 5 | Verify needs a real-Gemini conversation; every model returned 503 (3.8/3.6/3.5-flash, 3.5/3.1-flash-lite) or 429 (3.7-flash). The app failed kindly (502 "couldn't read your photo right now") | Retry `python scripts/demo_conversation.py quick` and `... confused` when Gemini recovers |
 
 ## Decisions log
 | Date / time | Change from spec | Reason |
@@ -206,3 +206,10 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-03 23:56 | `Unit` gained `recall_level`, `corrected_step`, `revealed`, `transfer_question`; RESOLVED_AFTER_REVEAL counts as resolved at L5 for the fade rule | Needed for the fade rule's "jump to the level that worked", REVEAL and transfer; L5 fade gives the demo's "Break 2 starts faded" |
 | 2026-12-03 23:56 | New `generators.py`: transfer question = same equation shape with new integers, checked by SymPy (nice rational answer, different from the original, same misconception possible). If none is found the unit closes as RESOLVED_AFTER_REVEAL without a transfer | §6 REVEAL row; Phase 5 adds L3/L4/L5 generators to the same module |
 | 2026-12-03 23:56 | DEFENDS switches to exactly L3 (as in §5 pseudocode) even from L4/L5 | Followed the spec literally; flag for review if it feels like a step backwards in testing |
+| 2026-12-04 00:28 | Leak guard: answer values are rejected even when they also appear in the question or the student's lines; 0/1/2 are always allowed unless they are answer values; Hinglish words that are also English words (do, teen, char, das…) only count in Hindi/Hinglish messages | Strict on the answer (a template is better than a leak); avoids rejecting every English sentence containing "do" |
+| 2026-12-04 00:28 | Expression check: an equation leaks if it is the same equation as a protected line (side-by-side, not just the same solution set) and was not written by the student/question; a solved form leaks if it states an answer value; an expression leaks if it equals a side of a protected line that nobody wrote | "Equivalent" by solution set would match every valid line of the problem, including the question itself |
+| 2026-12-04 00:28 | Intent: a reply that is only maths skips the LLM (intent ATTEMPT); lines the LLM extracts must appear in the student's text, else they are dropped (regex extraction as fallback); LLM failure → ATTEMPT | The LLM must never correct a student's maths; ATTEMPT never escalates on its own |
+| 2026-12-04 00:28 | Generated examples and transfer questions never reuse the answer's numbers | Otherwise a parallel example like `4(y+6)` would put the answer value in a slot |
+| 2026-12-04 00:28 | Templates are per message kind (27 kinds: each ladder level plus resolved/reveal/clarify/…) × language, in `app/templates/{lang}.json`; hi/hinglish fall back to en until Phase 8 | Messages after a fix combine two parts (praise + next unit's hint), so templates are per part, not just per level |
+| 2026-12-04 00:28 | Gemini requests time out (40 s OCR, 20 s text); a timeout counts as a transient error (fail over + cooldown) | A backup model accepted a request and never answered; without a timeout the API hung |
+| 2026-12-04 00:28 | `scripts/demo_conversation.py` (quick / confused) runs the real API + Gemini on a photo and audits every tutor message for leaks independently of the guard | Phase 5 verify; reused in Phase 9 |

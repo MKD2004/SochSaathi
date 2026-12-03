@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Author** | Magith |
+| **Author** | Mahith |
 | **Status** | Prototype (Stage 1 submission) |
 | **Last updated** | 3 Dec 2026 |
 | **Deadline** | Fri 4 Dec 2026, 6:00 PM IST (final commit by 5:15 PM) |

@@ -30,7 +30,7 @@ Legend: `[ ]` todo · `[x]` done · `[!]` blocked · `[~]` cut (with reason)
 ## Phase 0 — Prerequisites (user) · latest finish Thu 22:15
 - [ ] Gemini API key obtained; current vision-capable model name confirmed in Google's docs
 - [x] Public GitHub repo created: github.com/MKD2004/SochSaathi
-- [ ] `CLAUDE.md`, `CHECKPOINT.md`, `docs/PRD.md`, `docs/architecture.md` committed
+- [x] `CLAUDE.md`, `CHECKPOINT.md`, `docs/PRD.md`, `docs/architecture.md` committed — done 2026-12-03, commit 55db728
 - [ ] Sample photos in `samples/` (handwritten, phone camera):
   - [ ] `demo_two_breaks.jpg` — `2(x+3)=14` → `2x+3=14` → `2x=14+3` → `2x=17` → `x=8.5`
   - [ ] `blank.jpg` — question only

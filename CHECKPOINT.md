@@ -3,8 +3,8 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 4 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
-- **Last updated:** 2026-12-03 23:34 IST
+- **Current phase:** Phase 5 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Last updated:** 2026-12-03 23:56 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -84,13 +84,13 @@ git grep -n "AIza" || echo "no keys"                                            
 
 ---
 
-## Phase 4 — Policy + session engine · budget 1.5 h · (Thu night or Fri morning) · latest finish Fri 09:00
-- [ ] `policy.py`: `next_action` with the exact precedence in architecture §8 (pure, no I/O)
-- [ ] Counter updates exactly as defined (`failed_attempts_at_level`, `no_progress_streak`, `off_topic_streak`, `clarify_attempts`)
-- [ ] `session.py`: `step()`, active-unit selection, lifecycle transitions, STALE marking, RECONFIRMED / SELF_CORRECTED matching, fade rule, max 2 FLAGGED, UNVERIFIED after 2 clarifications
-- [ ] REVEAL → transfer question → RESOLVED_AFTER_REVEAL / FLAGGED
-- [ ] `tests/test_policy.py`: every verdict × intent combination, plus precedence conflicts (FIXED+DEFENDS+2×CONFUSED → fade; reveal+DEFENDS → reveal; 2×CONFUSED at L4 → reveal; SAME_ERROR then FIXED → no escalation; OFF_TOPIC/UNKNOWN don't move `no_progress_streak`)
-- [ ] `tests/test_session.py`: scripted text-only runs of the Quick and Confused demo flows (LLM calls stubbed **in tests only**)
+## Phase 4 — Policy + session engine ✅ · budget 1.5 h · (Thu night or Fri morning) · latest finish Fri 09:00
+- [x] `policy.py`: `next_action` with the exact precedence in architecture §8 (pure, no I/O) — done 2026-12-03 23:56, commit b1bd6cc
+- [x] Counter updates exactly as defined (`failed_attempts_at_level`, `no_progress_streak`, `off_topic_streak`, `clarify_attempts`) — done 2026-12-03 23:56, commit b1bd6cc
+- [x] `session.py`: `step()`, active-unit selection, lifecycle transitions, STALE marking, RECONFIRMED / SELF_CORRECTED matching, fade rule, max 2 FLAGGED, UNVERIFIED after 2 clarifications — done 2026-12-03 23:56, commit b1bd6cc
+- [x] REVEAL → transfer question → RESOLVED_AFTER_REVEAL / FLAGGED — done 2026-12-03 23:56, commit b1bd6cc
+- [x] `tests/test_policy.py`: every verdict × intent combination, plus precedence conflicts (FIXED+DEFENDS+2×CONFUSED → fade; reveal+DEFENDS → reveal; 2×CONFUSED at L4 → reveal; SAME_ERROR then FIXED → no escalation; OFF_TOPIC/UNKNOWN don't move `no_progress_streak`) — done 2026-12-03 23:56, commit b1bd6cc
+- [x] `tests/test_session.py`: scripted text-only runs of the Quick and Confused demo flows (LLM calls stubbed **in tests only**) — done 2026-12-03 23:56, commit b1bd6cc
 
 **Verify:** `pytest tests/test_policy.py tests/test_session.py -q` → all pass
 
@@ -198,3 +198,11 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-03 23:34 | Confirm returns `needs_rewrite` + the unreadable lines; the student may resend with `force: true`, and those lines become unverified (never breaks) | §3.4 "Handling UNKNOWN" at the confirm screen |
 | 2026-12-03 23:34 | Added `GET /api/sessions/{id}/image`; `session.py` already builds units from the analysis (Breaks in order + trailing Stall), first unit ACTIVE | The tutor screen needs the upright photo; confirm must return units (Phase 3 verify). First tutor message is still Phase 5 (`message: null` until then) |
 | 2026-12-03 23:34 | Added `pillow` to requirements | Image validation, EXIF orientation, rotation |
+| 2026-12-03 23:56 | Turn verdict: replies are checked line by line from the unit's anchor (last good line; the transfer question after a REVEAL; the frontier for a Stall). All valid → FIXED; first line wrong with the unit's label, label `other`, or the same wrong line → SAME_ERROR; a valid line then a wrong one, or a first line wrong with a different label → NEW_ERROR; lines that only repeat the previous line → NO_MATH | §4 defines the verdicts but not how to compute them from several lines |
+| 2026-12-03 23:56 | NEW_ERROR after a valid line resolves the unit (the original error *was* fixed) and the new error becomes a live Break, matched to STALE breaks by label (→ RECONFIRMED). NEW_ERROR on the same step re-diagnoses the unit in place, level held | Reconciles §4 ("original error fixed") and §5 ("hold, re-diagnose") with the §12 demo (Break 2 RECONFIRMED, starts faded) |
+| 2026-12-03 23:56 | After a unit closes with the solution unfinished, a live Stall at the frontier is activated ("carry on"); live Stalls start at L1, not by the fade rule. A wrong line in a Stall parks the Stall and becomes a live Break before it | §2: lines typed during tutoring are verified against the frontier; without this the student has nowhere to continue |
+| 2026-12-03 23:56 | STALE → SELF_CORRECTED when the student does that break's operation correctly (their line equals the correct twin of the same error candidate), and all remaining STALE units on a correct finish. Any terminal outcome marks downstream detected Breaks STALE | §2 lifecycle; the demo marks Break 2 self-corrected after `2x = 8` |
+| 2026-12-03 23:56 | Added actions `flag` (transfer failed), `mark_unverified` (UNKNOWN on the 3rd turn in a row = 2 failed clarifications) and a REVEALED branch in `next_action` (FIXED → fade, error → flag, else hold) | Keeps every flow decision in the pure policy (§0.3) |
+| 2026-12-03 23:56 | `Unit` gained `recall_level`, `corrected_step`, `revealed`, `transfer_question`; RESOLVED_AFTER_REVEAL counts as resolved at L5 for the fade rule | Needed for the fade rule's "jump to the level that worked", REVEAL and transfer; L5 fade gives the demo's "Break 2 starts faded" |
+| 2026-12-03 23:56 | New `generators.py`: transfer question = same equation shape with new integers, checked by SymPy (nice rational answer, different from the original, same misconception possible). If none is found the unit closes as RESOLVED_AFTER_REVEAL without a transfer | §6 REVEAL row; Phase 5 adds L3/L4/L5 generators to the same module |
+| 2026-12-03 23:56 | DEFENDS switches to exactly L3 (as in §5 pseudocode) even from L4/L5 | Followed the spec literally; flag for review if it feels like a step backwards in testing |

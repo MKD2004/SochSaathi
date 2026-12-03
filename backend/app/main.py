@@ -1,13 +1,27 @@
 """FastAPI entry point. Routes are added phase by phase (see CHECKPOINT.md)."""
 
+from __future__ import annotations
+
+import logging
+import uuid
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR / ".env")
+
+from . import ocr, store  # noqa: E402  (after load_dotenv)
+from .mathparse import parse_line  # noqa: E402
+from .models import Session  # noqa: E402
+from .session import active_bbox, progress, start_tutoring  # noqa: E402
+
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="SochSaathi", version="0.1.0")
 
@@ -18,7 +32,125 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+UNREADABLE_MSG = "I couldn't read this one as maths, can you rewrite it?"
+
 
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
+
+
+def _get_session(session_id: str) -> Session:
+    session = store.load(session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    return session
+
+
+def _line_check(index: int, latex: str, bbox=None) -> dict:
+    ok = parse_line(latex).ok
+    return {"index": index, "latex": latex, "bbox": bbox, "readable": ok,
+            "message": None if ok else UNREADABLE_MSG}
+
+
+# ---------------------------------------------------------------------------
+# Upload + read
+# ---------------------------------------------------------------------------
+
+@app.post("/api/sessions")
+def create_session(image: UploadFile = File(...), question: Optional[str] = Form(None)) -> dict:
+    data = image.file.read(ocr.MAX_UPLOAD_BYTES + 1)
+    try:
+        img = ocr.prepare_image(data)
+        read, upright = ocr.read_photo(img)
+    except ocr.OCRError as exc:
+        raise HTTPException(exc.status, str(exc))
+
+    session_id = uuid.uuid4().hex
+    image_path = store.uploads_dir() / f"{session_id}.jpg"
+    image_path.write_bytes(ocr.to_jpeg(upright))
+
+    typed = (question or "").strip()
+    q_text = typed or read.question
+    session = Session(id=session_id, image_path=str(image_path), status="confirming")
+    store.save(session)
+
+    return {
+        "session_id": session_id,
+        "question": _line_check(0, q_text, None if typed else read.question_bbox) if q_text else None,
+        "question_missing": not q_text,
+        "steps": [_line_check(i, s.latex, s.bbox) for i, s in enumerate(read.steps, start=1)],
+        "annotations": read.annotations,
+        "rotated_by": read.rotated_by,
+        "image_url": f"/api/sessions/{session_id}/image",
+    }
+
+
+@app.get("/api/sessions/{session_id}/image")
+def session_image(session_id: str):
+    session = _get_session(session_id)
+    if not session.image_path or not Path(session.image_path).exists():
+        raise HTTPException(404, "No photo for this session.")
+    return FileResponse(session.image_path, media_type="image/jpeg")
+
+
+# ---------------------------------------------------------------------------
+# Confirm
+# ---------------------------------------------------------------------------
+
+class ConfirmLine(BaseModel):
+    latex: str
+    bbox: Optional[tuple[int, int, int, int]] = None
+
+
+class ConfirmRequest(BaseModel):
+    question: str
+    question_bbox: Optional[tuple[int, int, int, int]] = None
+    steps: list[ConfirmLine]
+    force: bool = False   # proceed even if some lines are unreadable (they become UNVERIFIED)
+
+
+@app.post("/api/sessions/{session_id}/confirm")
+def confirm(session_id: str, req: ConfirmRequest) -> dict:
+    session = _get_session(session_id)
+    if session.status != "confirming":
+        raise HTTPException(409, "This session has already been confirmed.")
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(400, "Please type the question you were solving.")
+    steps = [(s.latex.strip(), s.bbox) for s in req.steps if s.latex.strip()]
+
+    checks = [_line_check(0, question)] + [_line_check(i, l) for i, (l, _) in enumerate(steps, start=1)]
+    unreadable = [c for c in checks if not c["readable"]]
+    if unreadable and not req.force:
+        return {"status": "needs_rewrite", "unreadable": unreadable}
+    if not checks[0]["readable"]:
+        raise HTTPException(400, "I couldn't read the question as maths. Please type it again.")
+
+    analysis = start_tutoring(session, question, steps, req.question_bbox)
+    store.save(session)
+
+    return {
+        "status": session.status,
+        "units": [
+            {
+                "id": u.id, "type": u.type.value, "status": u.status.value,
+                "from_line": u.from_step.id if u.from_step else None,
+                "to_line": u.to_step.id if u.to_step else None,
+                "frontier_line": u.frontier.id if u.frontier else None,
+                "misconception": u.misconception, "hidden_substep": u.hidden_substep,
+                "lost": u.lost, "gained": u.gained,
+            }
+            for u in session.units
+        ],
+        "unverified_lines": [t.to_idx for t in analysis.unknown],
+        "active_unit": session.active_idx,
+        "bbox": active_bbox(session),
+        "progress": progress(session),
+        "message": None,   # first tutor message: render.py, Phase 5
+    }
+
+
+@app.get("/api/sessions/{session_id}")
+def get_session(session_id: str) -> dict:
+    return _get_session(session_id).model_dump(mode="json")

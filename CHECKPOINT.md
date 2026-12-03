@@ -3,9 +3,9 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 0
-- **Last updated:** —
-- **Last commit:** —
+- **Current phase:** Phase 2 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Last updated:** 2026-12-03 23:05 IST
+- **Last commit:** d02b1aa phase 1: scaffold FastAPI backend, models, Vite React frontend
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
 ---
@@ -28,7 +28,7 @@ Legend: `[ ]` todo · `[x]` done · `[!]` blocked · `[~]` cut (with reason)
 ---
 
 ## Phase 0 — Prerequisites (user) · latest finish Thu 22:15
-- [ ] Gemini API key obtained; current vision-capable model name confirmed in Google's docs
+- [ ] Gemini API key obtained; current vision-capable model name confirmed in Google's docs — key in `backend/.env`, `gemini-3.8-flash` set; test calls on 2026-12-03 returned 503 (high demand), no successful call yet
 - [x] Public GitHub repo created: github.com/MKD2004/SochSaathi
 - [x] `CLAUDE.md`, `CHECKPOINT.md`, `docs/PRD.md`, `docs/architecture.md` committed — done 2026-12-03, commit 55db728
 - [ ] Sample photos in `samples/` (handwritten, phone camera):
@@ -42,12 +42,12 @@ Legend: `[ ]` todo · `[x]` done · `[!]` blocked · `[~]` cut (with reason)
 
 ---
 
-## Phase 1 — Scaffold · budget 30 min · latest finish Thu 22:45
-- [ ] Backend: FastAPI app, `/health`, folder layout per `docs/architecture.md` §11
-- [ ] `requirements.txt` (fastapi, uvicorn, sympy, google-genai, pydantic, python-multipart, python-dotenv, pytest)
-- [ ] `.env.example` (`GEMINI_API_KEY=`, `GEMINI_MODEL=`), `.gitignore` (`.env`, `backend/data/`, `node_modules/`, `__pycache__/`)
-- [ ] `models.py` — all models from architecture §4 (`Step`, `Unit`, `Session`, `Turn`, `Action`, enums)
-- [ ] Frontend: Vite + React + TS scaffold, runs
+## Phase 1 — Scaffold ✅ · budget 30 min · latest finish Thu 22:45
+- [x] Backend: FastAPI app, `/health`, folder layout per `docs/architecture.md` §11 — done 2026-12-03 23:05, commit d02b1aa
+- [x] `requirements.txt` (fastapi, uvicorn, sympy, google-genai, pydantic, python-multipart, python-dotenv, pytest) — done 2026-12-03 23:05, commit d02b1aa
+- [x] `.env.example` (`GEMINI_API_KEY=`, `GEMINI_MODEL=`), `.gitignore` (`.env`, `backend/data/`, `node_modules/`, `__pycache__/`) — done 2026-12-03 23:05, commit d02b1aa
+- [x] `models.py` — all models from architecture §4 (`Step`, `Unit`, `Session`, `Turn`, `Action`, enums) — done 2026-12-03 23:05, commit d02b1aa
+- [x] Frontend: Vite + React + TS scaffold, runs — done 2026-12-03 23:05, commit d02b1aa
 
 **Verify:**
 ```bash
@@ -183,4 +183,7 @@ git grep -n "AIza" || echo "no keys"                                            
 ## Decisions log
 | Date / time | Change from spec | Reason |
 |---|---|---|
-| | | |
+| 2026-12-03 22:45 | Started Phase 1 before Phase 0 was complete | User asked to proceed; sample photos aren't needed until Phase 3 |
+| 2026-12-03 22:45 | Added `GEMINI_OCR_MODEL` env var | User wants a separately configurable model for OCR |
+| 2026-12-03 23:00 | Added `httpx` to requirements and `tests/test_scaffold.py` | Needed by FastAPI's TestClient; covers `/health` and model JSON round-trip |
+| 2026-12-03 23:00 | `Unit` also stores `lost`/`gained` roots and `failed_this_turn`; Vite dev server proxies `/api` to :8000 | Fields used by verifier (§3.4) and policy (§5); proxy avoids CORS issues in dev |

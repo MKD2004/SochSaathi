@@ -3,9 +3,9 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 2 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
-- **Last updated:** 2026-12-03 23:05 IST
-- **Last commit:** d02b1aa phase 1: scaffold FastAPI backend, models, Vite React frontend
+- **Current phase:** Phase 3 (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Last updated:** 2026-12-03 23:15 IST
+- **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
 ---
@@ -58,16 +58,16 @@ git grep -n "AIza" || echo "no keys"                                            
 
 ---
 
-## Phase 2 — Math parsing + verifier · budget 2 h · latest finish Fri 00:45
-- [ ] `mathparse.py`: normalise LaTeX artefacts; `parse_expr(evaluate=False)` with implicit multiplication + `^`; line kinds
-- [ ] `VerificationStatus` + equation→equation via `solveset` over Reals
-- [ ] expression→expression: symbolic check; counterexample → INCORRECT; polynomial d+1-point proof → VERIFIED; non-polynomial agreement → UNKNOWN
-- [ ] equation → solution_set comparison
-- [ ] 2 s timeout → UNKNOWN; unsupported functions → UNKNOWN
-- [ ] `lost` / `gained` roots recorded
-- [ ] Break/Stall detection over a list of steps (carried-forward steps not breaks; blank → Stall at line 0; incomplete → trailing Stall)
-- [ ] Jump decomposition → `hidden_substep`
-- [ ] `tests/test_verifier.py` covering: two-break example (breaks at lines 1 and 2 only), long route valid, shortcut valid, `x²=3x → x=3` lost root, dropped ±, unparsable → UNKNOWN, polynomial proof, non-polynomial → UNKNOWN, jump `2x−6=0 → x=−3`
+## Phase 2 — Math parsing + verifier ✅ · budget 2 h · latest finish Fri 00:45
+- [x] `mathparse.py`: normalise LaTeX artefacts; `parse_expr(evaluate=False)` with implicit multiplication + `^`; line kinds — done 2026-12-03 23:15, commit a785094
+- [x] `VerificationStatus` + equation→equation via `solveset` over Reals — done 2026-12-03 23:15, commit a785094
+- [x] expression→expression: symbolic check; counterexample → INCORRECT; polynomial d+1-point proof → VERIFIED; non-polynomial agreement → UNKNOWN — done 2026-12-03 23:15, commit a785094
+- [x] equation → solution_set comparison — done 2026-12-03 23:15, commit a785094
+- [x] 2 s timeout → UNKNOWN; unsupported functions → UNKNOWN — done 2026-12-03 23:15, commit a785094
+- [x] `lost` / `gained` roots recorded — done 2026-12-03 23:15, commit a785094
+- [x] Break/Stall detection over a list of steps (carried-forward steps not breaks; blank → Stall at line 0; incomplete → trailing Stall) — done 2026-12-03 23:15, commit a785094
+- [x] Jump decomposition → `hidden_substep` — done 2026-12-03 23:15, commit a785094
+- [x] `tests/test_verifier.py` covering: two-break example (breaks at lines 1 and 2 only), long route valid, shortcut valid, `x²=3x → x=3` lost root, dropped ±, unparsable → UNKNOWN, polynomial proof, non-polynomial → UNKNOWN, jump `2x−6=0 → x=−3` — done 2026-12-03 23:15, commit a785094
 
 **Verify:** `cd backend && pytest tests/test_verifier.py -q` → all pass
 
@@ -187,3 +187,8 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-03 22:45 | Added `GEMINI_OCR_MODEL` env var | User wants a separately configurable model for OCR |
 | 2026-12-03 23:00 | Added `httpx` to requirements and `tests/test_scaffold.py` | Needed by FastAPI's TestClient; covers `/health` and model JSON round-trip |
 | 2026-12-03 23:00 | `Unit` also stores `lost`/`gained` roots and `failed_this_turn`; Vite dev server proxies `/api` to :8000 | Fields used by verifier (§3.4) and policy (§5); proxy avoids CORS issues in dev |
+| 2026-12-03 23:15 | Student text passes a character + identifier allowlist before `parse_expr` | SymPy's `parse_expr` evaluates input as Python (`__import__('os')` ran in a probe); anything outside the allowlist is a parse failure → UNKNOWN |
+| 2026-12-03 23:15 | 2 s timeout uses a thread pool; a timed-out SymPy call is abandoned, not killed | Process-based timeouts cost ~1 s per call on Windows; acceptable for a prototype |
+| 2026-12-03 23:15 | Variable in a denominator, root of the variable, >1 variable, or equation-vs-expression pairs → UNKNOWN | Conservative domain handling (§0.2: never punish a parser limitation); in-scope linear/quadratic work is unaffected |
+| 2026-12-03 23:15 | Jump decomposition generates single-operation *erroneous* lines from prev and keeps one that validly reaches the student's line; it also records `jump_misconception` | Matches §3.4 ("which intermediate, with a plausible error, leads to the student's line"); the label is a hint for `diagnose.py` in Phase 5, which still owns labelling |
+| 2026-12-03 23:15 | A step is "complete" when the last readable line is `x = <number>` (either side) or a solution set; otherwise a trailing Stall is added at that line | Needed to decide when to add a Stall (§3.4) |

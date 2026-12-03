@@ -1,0 +1,14 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  line-height: 1.5;
+  color: #1f2933;
+  background: #fafaf7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.app { max-width: 720px; margin: 0 auto; padding: 2rem 1rem; }
+.status { font-size: 0.9rem; }
+.status-ok { color: #1a7f37; }
+.status-down { color: #b42318; }

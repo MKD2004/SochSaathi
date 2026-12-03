@@ -99,6 +99,8 @@ class ActionType(str, Enum):
     ESCALATE = "escalate"
     HOLD = "hold"
     PAUSE = "pause"
+    FLAG = "flag"                       # transfer question failed after a REVEAL
+    MARK_UNVERIFIED = "mark_unverified" # 2 failed clarifications: stop tutoring this unit
 
 
 Language = Literal["en", "hi", "hinglish"]
@@ -187,8 +189,14 @@ class Unit(BaseModel):
     no_progress_streak: int = 0         # not moved by UNKNOWN / OFF_TOPIC
     off_topic_streak: int = 0
     clarify_attempts: int = 0
-    failed_this_turn: bool = False
+    failed_this_turn: bool = False      # a no-progress turn (counts toward the L5 reveal)
     last_intent: Optional[Intent] = None
+
+    # Fade / reveal bookkeeping
+    recall_level: Optional[int] = None  # same misconception resolved before at this level: jump here if L1 fails
+    corrected_step: Optional[str] = None   # code-computed correct version of the broken step (protected)
+    revealed: bool = False
+    transfer_question: Optional[str] = None
 
     turns: list[Turn] = Field(default_factory=list)
     resolved_at_level: Optional[int] = None

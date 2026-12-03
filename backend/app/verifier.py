@@ -53,6 +53,7 @@ class TransitionResult:
 def fmt(e: sp.Basic) -> str:
     """Student-friendly plain text: `2*x**2` -> `2x^2`, `2*(x+3)` -> `2(x + 3)`."""
     s = sp.sstr(e).replace("**", "^")
+    s = re.sub(r"(?<![0-9.])1\*(?=[0-9A-Za-z(])", "", s)    # unevaluated `- 1*6` -> `- 6`
     return re.sub(r"(?<=[0-9)])\*(?=[A-Za-z(])", "", s)
 
 
@@ -250,19 +251,28 @@ def _terms(e: sp.Expr) -> tuple:
     return sp.Add.make_args(e)
 
 
+@dataclass
+class Candidate:
+    """One single-operation step from `prev` done wrongly (`wrong`) and, where there is a
+    unique one, the same operation done correctly (`right`)."""
+    label: str
+    wrong: tuple
+    right: Optional[tuple] = None        # (lhs, rhs) or None
+    right_text: Optional[str] = None     # for right answers that are not one equation (±)
+
+
 def _error_candidates(prev: ParsedLine, var: sp.Symbol):
-    """Single-operation lines that each contain one plausible error.
-    Yields (misconception, lhs, rhs) with evaluated sides."""
+    """Yields Candidate objects. Sides are evaluated SymPy expressions."""
     L, R = prev.lhs, prev.rhs
 
     # Move one term across without changing its sign.
     if len(_terms(L)) > 1:
         for t in _terms(L):
-            yield "sign_error_transposition", L - t, R + t
-    if len(_terms(R)) > 1 or R != 0:
+            yield Candidate("sign_error_transposition", (L - t, R + t), (L - t, R - t))
+    if R != 0:
         for t in _terms(R):
-            if t != 0 and len(_terms(L)) >= 1:
-                yield "sign_error_transposition", L + t, R - t
+            if t != 0:
+                yield Candidate("sign_error_transposition", (L + t, R - t), (L - t, R - t))
 
     # Multiply the bracket's first term only: a(b + c) -> ab + c.
     for side in ("lhs", "rhs"):
@@ -276,10 +286,11 @@ def _error_candidates(prev: ParsedLine, var: sp.Symbol):
                 outer = sp.Mul(*[f for f in node.args if f is not inner])
                 first, *rest = inner.args
                 wrong = form.xreplace({node: outer * first + sp.Add(*rest)}).doit()
+                right = form.xreplace({node: sp.expand(node.doit())}).doit()
                 if side == "lhs":
-                    yield "partial_distribution", wrong, R
+                    yield Candidate("partial_distribution", (wrong, R), (right, R))
                 else:
-                    yield "partial_distribution", L, wrong
+                    yield Candidate("partial_distribution", (L, wrong), (L, right))
 
     # (a ± b)^2 -> a^2 ± b^2
     for side in ("lhs", "rhs"):
@@ -287,27 +298,67 @@ def _error_candidates(prev: ParsedLine, var: sp.Symbol):
         for node in sp.preorder_traversal(form):
             if isinstance(node, sp.Pow) and node.exp == 2 and isinstance(node.base, sp.Add):
                 ts = sp.Add.make_args(node.base.doit())
+                right_side = form.xreplace({node: sp.expand(node.doit())}).doit()
                 for wrong_sq in (sp.Add(*[t**2 for t in ts]),
                                  ts[0]**2 + sum((-t**2 if t.could_extract_minus_sign() else t**2) for t in ts[1:])):
                     wrong = form.xreplace({node: wrong_sq}).doit()
-                    yield ("square_of_sum", wrong, R) if side == "lhs" else ("square_of_sum", L, wrong)
+                    if side == "lhs":
+                        yield Candidate("square_of_sum", (wrong, R), (right_side, R))
+                    else:
+                        yield Candidate("square_of_sum", (L, wrong), (L, right_side))
 
     # c*x = k -> x = k - c (subtract instead of divide); x + c = k -> x = k / c
     coeff, rest = L.as_coeff_Mul()
     if rest == var and coeff not in (0, 1):
-        yield "wrong_inverse_operation", var, R - coeff
-        yield "wrong_inverse_operation", var, R + coeff
+        yield Candidate("wrong_inverse_operation", (var, R - coeff), (var, R / coeff))
+        yield Candidate("wrong_inverse_operation", (var, R + coeff), (var, R / coeff))
     const = L.as_independent(var, as_Add=True)[0]
     if L - const == var and const != 0:
-        yield "wrong_inverse_operation", var, R / const
+        yield Candidate("wrong_inverse_operation", (var, R / const), (var, R - const))
 
     # x^2 = k -> x = sqrt(k) only
     if L == var**2 and not R.has(var):
-        yield "dropped_plus_minus", var, sp.sqrt(R)
+        root = sp.sqrt(R)
+        yield Candidate("dropped_plus_minus", (var, root), None, f"{fmt(var)} = ±{fmt(root)}")
 
     # Divide both sides by x (loses x = 0)
     if L.has(var) and R.has(var):
-        yield "divide_by_variable", sp.cancel(L / var), sp.cancel(R / var)
+        yield Candidate("divide_by_variable", (sp.cancel(L / var), sp.cancel(R / var)), (L - R, sp.Integer(0)))
+
+
+def _eq_line(lhs: sp.Expr, rhs: sp.Expr, var: sp.Symbol) -> ParsedLine:
+    return ParsedLine(text="", kind=LineKind.EQUATION, lhs=lhs, rhs=rhs, lhs_form=lhs, rhs_form=rhs, var=var)
+
+
+def same_equation(line: ParsedLine, lhs: sp.Expr, rhs: sp.Expr) -> bool:
+    """Same equation up to simplification of each side (either way round)."""
+    if line.kind is not LineKind.EQUATION:
+        return False
+    for a, b in ((line.lhs, line.rhs), (line.rhs, line.lhs)):
+        if sp.expand(a - lhs) == 0 and sp.expand(b - rhs) == 0:
+            return True
+    return False
+
+
+def _matching_candidate(prev: ParsedLine, cur: ParsedLine, var: sp.Symbol) -> Optional[tuple[Candidate, bool]]:
+    """The erroneous single-operation candidate that leads validly to `cur`.
+    Returns (candidate, is_jump) where is_jump means cur is not that line itself."""
+    target = solution_set(cur, var)
+    prev_set = solution_set(prev, var)
+    for cand in _error_candidates(prev, var):
+        try:
+            line = _eq_line(*cand.wrong, var)
+            if _scope_problem(line, var):
+                continue
+            cand_set = solution_set(line, var)
+            if _compare_sets(prev_set, cand_set)[0] is not V.INCORRECT:
+                continue  # not actually an error
+            if _compare_sets(cand_set, target)[0] is not V.VERIFIED:
+                continue
+        except _Unknown:
+            continue
+        return cand, not same_equation(cur, *cand.wrong)
+    return None
 
 
 def _decompose_jump(prev: ParsedLine, cur: ParsedLine, var: Optional[sp.Symbol], res: TransitionResult) -> None:
@@ -315,27 +366,80 @@ def _decompose_jump(prev: ParsedLine, cur: ParsedLine, var: Optional[sp.Symbol],
     leads validly to the student's line. Records it on `res` (mutates)."""
     if var is None or prev.kind is not LineKind.EQUATION:
         return
-    target = solution_set(cur, var)
-    prev_set = solution_set(prev, var)
-    for label, lhs, rhs in _error_candidates(prev, var):
-        try:
-            cand = ParsedLine(text="", kind=LineKind.EQUATION, lhs=lhs, rhs=rhs,
-                              lhs_form=lhs, rhs_form=rhs, var=var)
-            if _scope_problem(cand, var):
-                continue
-            cand_set = solution_set(cand, var)
-            if _compare_sets(prev_set, cand_set)[0] is not V.INCORRECT:
-                continue  # not actually an error
-            if _compare_sets(cand_set, target)[0] is not V.VERIFIED:
-                continue
-        except _Unknown:
-            continue
-        res.jump_misconception = label
-        same_line = (cur.kind is LineKind.EQUATION
-                     and sp.expand(cur.lhs - lhs) == 0 and sp.expand(cur.rhs - rhs) == 0)
-        if not same_line:
-            res.hidden_substep = fmt_eq(lhs, rhs)
+    found = _matching_candidate(prev, cur, var)
+    if found is None:
         return
+    cand, is_jump = found
+    res.jump_misconception = cand.label
+    if is_jump:
+        res.hidden_substep = fmt_eq(*cand.wrong)
+
+
+def _guarded(fn: Callable, *args, default=None):
+    try:
+        return _run_with_timeout(fn, *args)
+    except Exception:
+        return default
+
+
+def problem_var(line: ParsedLine) -> Optional[sp.Symbol]:
+    syms = line.symbols if line.ok else set()
+    return next(iter(syms)) if len(syms) == 1 else None
+
+
+def corrected_step(prev_text: str, wrong_text: str) -> Optional[str]:
+    """The correct version of a broken step: the same operation done right. Used for REVEAL
+    and kept in `session.protected` (never sent to the LLM before a reveal)."""
+    def run():
+        prev, cur = parse_line(prev_text), parse_line(wrong_text)
+        var = problem_var(prev)
+        if not (prev.ok and cur.ok) or var is None or prev.kind is not LineKind.EQUATION:
+            return None
+        found = _matching_candidate(prev, cur, var)
+        if found is None:
+            return None
+        cand = found[0]
+        if cand.right_text:
+            return cand.right_text
+        return fmt_eq(*cand.right) if cand.right else None
+    return _guarded(run)
+
+
+def operations_done_right(prev: ParsedLine, cur: ParsedLine, var: Optional[sp.Symbol]) -> set[str]:
+    """Misconception labels whose operation the student just did CORRECTLY (cur equals the
+    correct twin of an error candidate). Used to mark stale Breaks SELF_CORRECTED."""
+    def run():
+        if var is None or prev.kind is not LineKind.EQUATION or not (prev.ok and cur.ok):
+            return set()
+        out = set()
+        for cand in _error_candidates(prev, var):
+            if cand.right and same_equation(cur, *cand.right):
+                out.add(cand.label)
+        return out
+    return _guarded(run, default=set())
+
+
+def next_valid_step(prev_text: str) -> Optional[str]:
+    """One correct next line from `prev_text` (for a Stall REVEAL): the first correct twin
+    that makes progress, else the factorised form. Never the final answer if avoidable."""
+    def run():
+        prev = parse_line(prev_text)
+        var = problem_var(prev)
+        if not prev.ok or var is None or prev.kind is not LineKind.EQUATION:
+            return None
+        order = ["partial_distribution", "square_of_sum", "sign_error_transposition",
+                 "wrong_inverse_operation", "divide_by_variable"]
+        cands = sorted(_error_candidates(prev, var), key=lambda c: order.index(c.label) if c.label in order else 99)
+        for cand in cands:
+            if cand.label == "divide_by_variable":
+                continue   # its "right twin" just rearranges; not a helpful first step
+            if cand.right and fmt_eq(*cand.right) != fmt_eq(prev.lhs_form, prev.rhs_form):
+                return fmt_eq(*cand.right)   # progress = the written form changes
+        factored = sp.factor(prev.lhs - prev.rhs)
+        if factored != prev.lhs - prev.rhs:
+            return fmt_eq(factored, sp.Integer(0))
+        return None
+    return _guarded(run)
 
 
 # ---------------------------------------------------------------------------
@@ -351,11 +455,6 @@ class Analysis:
     complete: bool
     stall_frontier: Optional[int]              # line index the student is stuck at, if any
     var: Optional[str]
-
-
-def _problem_var(question: ParsedLine) -> Optional[sp.Symbol]:
-    syms = question.symbols if question.ok else set()
-    return next(iter(syms)) if len(syms) == 1 else None
 
 
 def is_solved_form(line: ParsedLine, var: Optional[sp.Symbol], question: ParsedLine) -> bool:
@@ -381,7 +480,7 @@ def analyse(question: str, steps: list[str]) -> Analysis:
     as anchors so checking continues from the next readable line."""
     q = parse_line(question)
     lines = [q] + [parse_line(s) for s in steps]
-    var = _problem_var(q)
+    var = problem_var(q)
 
     transitions: list[TransitionResult] = []
     anchor = 0

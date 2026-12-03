@@ -27,6 +27,7 @@ from .verifier import (
     operations_done_right, problem_var, solution_set, verify_transition,
 )
 from .models import VerificationStatus as VS
+from .taxonomy import method_label
 
 MAX_FLAGGED = 2
 
@@ -119,6 +120,18 @@ def final_answer_text(question: str) -> Optional[str]:
         return None
     vals = sorted(sol, key=lambda v: float(v)) if all(v.is_real for v in sol) else list(sol)
     return " or ".join(f"{fmt(var)} = {fmt(v)}" for v in vals) or None
+
+
+def _answer_ints(session: Session) -> list[int]:
+    """Integer values in the final answer (generated examples must not reuse them)."""
+    q = parse_line(session.question.raw_latex) if session.question else None
+    var = problem_var(q) if q else None
+    if not q or not q.ok or var is None:
+        return []
+    try:
+        return [int(v) for v in solution_set(q, var) if v.is_integer]
+    except Exception:
+        return []
 
 
 def is_complete(session: Session) -> bool:
@@ -400,6 +413,7 @@ def _live_break(session: Session, j: Judgement, events: list[str]) -> None:
             session.units.insert(open_stall, target)
         events.append(f"live_break:{target.id}")
     target.from_step, target.to_step = from_step, to_step
+    target.method = method_label(parse_line(from_step.raw_latex), parse_line(to_step.raw_latex))
     target.hidden_substep = res.hidden_substep if res else None
     target.lost, target.gained = (res.lost, res.gained) if res else ([], [])
     target.corrected_step = None
@@ -504,7 +518,9 @@ def _reveal(session: Session, unit: Unit, events: list[str]) -> None:
         answer = final_answer_text(session.question.raw_latex)
         session.protected = [answer] if answer else []          # only this unit's step leaves
         session.frontier = _live_step(session, step)
-        unit.transfer_question = transfer_question(unit.from_step.raw_latex, unit.misconception, seed=unit.id)
+        avoid = tuple(abs(v) for v in _answer_ints(session))
+        unit.transfer_question = transfer_question(unit.from_step.raw_latex, unit.misconception,
+                                                   seed=unit.id, avoid=avoid)
         events.append("revealed")
         if unit.transfer_question:
             unit.status = UnitStatus.REVEALED

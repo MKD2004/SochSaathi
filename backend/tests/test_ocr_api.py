@@ -153,7 +153,11 @@ def test_bad_uploads_are_rejected_kindly():
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(llm, "generate_json", lambda contents, schema, model_env: (DEMO_OCR, "stub"))
+    def fake(contents, schema, **kw):
+        if schema is ocr.OCRResult:
+            return DEMO_OCR, "stub"
+        raise llm.LLMError("stubbed: no LLM in tests")   # render -> safe templates
+    monkeypatch.setattr(llm, "generate_json", fake)
     return TestClient(app)
 
 
@@ -192,6 +196,8 @@ def test_confirm_demo_finds_two_breaks_at_lines_1_and_2(client):
     assert body["units"][0]["status"] == "active" and body["units"][1]["status"] == "detected"
     assert body["bbox"] == [446, 259, 508, 718]           # highlight the first broken line
     assert [p["label"] for p in body["progress"]] == ["Break 1", "Break 2"]
+    assert "$2x + 3 = 14$" in body["message"]              # first message points at the line
+    assert "4" not in body["message"].replace("14", "")    # and never contains the answer
     # confirming twice is refused
     assert _confirm(client, up["session_id"], steps).status_code == 409
 
@@ -227,3 +233,33 @@ def test_session_is_persisted_as_json(client, tmp_path):
 @pytest.mark.parametrize("bad_id", ["nope", "../../etc/passwd", "a" * 32])
 def test_unknown_or_malformed_session_ids_are_404(client, bad_id):
     assert client.get(f"/api/sessions/{bad_id}").status_code == 404
+
+
+def test_reply_turn_end_to_end_with_template_rendering(client):
+    up = _upload(client).json()
+    sid = up["session_id"]
+    _confirm(client, sid, [{"latex": s["latex"], "bbox": s["bbox"]} for s in up["steps"]])
+    r = client.post(f"/api/sessions/{sid}/reply", json={"text": "2x + 6 = 14"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["debug"]["verdict"] == "FIXED" and body["debug"]["intent"] == "ATTEMPT"
+    assert "render:template" in body["debug"]["events"]
+    assert "$2x + 6 = 14$" in body["message"]
+    r = client.post(f"/api/sessions/{sid}/reply", json={"text": "2x = 8"}).json()
+    r = client.post(f"/api/sessions/{sid}/reply", json={"text": "x = 4"}).json()
+    assert r["status"] == "done" and r["summary"]["self_corrected"] == ["Break 2"]
+    assert client.post(f"/api/sessions/{sid}/reply", json={"text": "x = 4"}).status_code == 409
+
+
+def test_reply_before_confirm_is_refused(client):
+    sid = _upload(client).json()["session_id"]
+    assert client.post(f"/api/sessions/{sid}/reply", json={"text": "x = 4"}).status_code == 409
+
+
+def test_hung_request_fails_over_to_the_backup_model(models_env, monkeypatch):
+    good = DEMO_OCR.model_dump_json()
+    fake = FakeClient([TimeoutError("read timed out"), TimeoutError("read timed out"), good])
+    monkeypatch.setattr(llm, "_get_client", lambda: fake)
+    _, model = llm.generate_json(["x"], ocr.OCRResult)
+    assert model == "backup" and fake.calls == ["main", "main", "backup"]
+    assert llm._cooldown_until.get("main", 0) > 0          # the hung model cools down too

@@ -16,10 +16,12 @@ from pydantic import BaseModel
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR / ".env")
 
-from . import ocr, store  # noqa: E402  (after load_dotenv)
+import threading  # noqa: E402
+
+from . import diagnose, intent, ocr, render, store  # noqa: E402  (after load_dotenv)
 from .mathparse import parse_line  # noqa: E402
 from .models import Session  # noqa: E402
-from .session import active_bbox, progress, start_tutoring  # noqa: E402
+from .session import active_bbox, progress, start_tutoring, step  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 
@@ -127,7 +129,8 @@ def confirm(session_id: str, req: ConfirmRequest) -> dict:
     if not checks[0]["readable"]:
         raise HTTPException(400, "I couldn't read the question as maths. Please type it again.")
 
-    analysis = start_tutoring(session, question, steps, req.question_bbox)
+    analysis = start_tutoring(session, question, steps, req.question_bbox, diagnose=diagnose.diagnose_unit)
+    first_message = render.opening(session)
     store.save(session)
 
     return {
@@ -147,7 +150,52 @@ def confirm(session_id: str, req: ConfirmRequest) -> dict:
         "active_unit": session.active_idx,
         "bbox": active_bbox(session),
         "progress": progress(session),
-        "message": None,   # first tutor message: render.py, Phase 5
+        "message": first_message,
+        "summary": session.summary,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Tutoring turns
+# ---------------------------------------------------------------------------
+
+_turn_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock_for(session_id: str) -> threading.Lock:
+    with _locks_guard:
+        return _turn_locks.setdefault(session_id, threading.Lock())
+
+
+class ReplyRequest(BaseModel):
+    text: str
+
+
+@app.post("/api/sessions/{session_id}/reply")
+def reply(session_id: str, req: ReplyRequest) -> dict:
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(400, "Type a reply first.")
+    if len(text) > 2000:
+        raise HTTPException(400, "That message is too long. Please keep it short.")
+    with _lock_for(session_id):
+        session = _get_session(session_id)
+        if session.status == "confirming":
+            raise HTTPException(409, "Please confirm your lines first.")
+        if session.status == "done":
+            raise HTTPException(409, "This problem is finished. Start a new one!")
+        result = step(session, text, classify=intent.classify, render=render.message,
+                      diagnose=diagnose.label)
+        store.save(session)
+    return {
+        "message": result.message,
+        "status": session.status,
+        "active_unit": session.active_idx,
+        "progress": progress(session),
+        "bbox": active_bbox(session),
+        "debug": result.debug,
+        "summary": session.summary,
     }
 
 

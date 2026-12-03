@@ -35,7 +35,7 @@ def _nice(sol: sp.Set, original: sp.Set) -> bool:
     return all(v.is_rational and abs(v) <= 20 and v.q in (1, 2) for v in sol)
 
 
-def transfer_question(step_text: str, misconception: str, seed: int = 0) -> Optional[str]:
+def transfer_question(step_text: str, misconception: str, seed: int = 0, avoid: tuple = ()) -> Optional[str]:
     """Same shape and misconception as `step_text`, new numbers, a nice answer.
     Verified with SymPy: the new question has a finite rational solution set different from
     the original, and the same misconception is possible on it. None if no such question."""
@@ -53,7 +53,7 @@ def transfer_question(step_text: str, misconception: str, seed: int = 0) -> Opti
         mapping = {}
         for n in ints:
             new = n
-            while new == n:
+            while new == n or abs(new) in avoid:   # never reuse the answer's numbers
                 new = sp.Integer(rng.randint(2, 12) * (1 if n > 0 else -1))
             mapping[n] = new
         lhs = _swap_numbers(line.lhs_form, mapping)
@@ -63,7 +63,8 @@ def transfer_question(step_text: str, misconception: str, seed: int = 0) -> Opti
         if not cand.ok:
             continue
         try:
-            if not _nice(solution_set(cand, var), original):
+            sol = solution_set(cand, var)
+            if not _nice(sol, original) or any(abs(v) in avoid for v in sol):
                 continue
             if misconception != "other" and not any(
                     c.label == misconception for c in _error_candidates(cand, var)):
@@ -71,4 +72,158 @@ def transfer_question(step_text: str, misconception: str, seed: int = 0) -> Opti
         except Exception:
             continue
         return text
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Hint maths for the Break ladder (L3, L4, L5). Every value here is computed and checked
+# by code; the LLM only phrases the words around them.
+# ---------------------------------------------------------------------------
+
+import re as _re
+
+from .verifier import (  # noqa: E402
+    Candidate, _matching_candidate, fmt, next_valid_step, same_equation, verify_lines,
+)
+from .models import VerificationStatus as _VS  # noqa: E402
+
+_TEST_VALUES = [1, 2, 3, -1, 5, 10, -2, 4, 7, 6, 8, 9]
+
+
+def _sides_differ_at(a: sp.Expr, b: sp.Expr, var: sp.Symbol, avoid: set) -> Optional[int]:
+    for k in _TEST_VALUES:
+        if k in avoid:
+            continue
+        try:
+            if sp.simplify(a.subs(var, k) - b.subs(var, k)) != 0:
+                return k
+        except Exception:
+            continue
+    return None
+
+
+def self_check(prev_text: str, wrong_text: str, protected_values: tuple = ()) -> Optional[dict]:
+    """L3 evidence. If only one side changed: a value k where the two versions of that side
+    differ (k is never a solution of either line, nor a protected value). If both sides
+    changed: a reverse check ("undo your step")."""
+    prev, cur = parse_line(prev_text), parse_line(wrong_text)
+    var = problem_var(prev) or problem_var(cur)
+    if not (prev.ok and cur.ok) or var is None:
+        return None
+    avoid = set(protected_values)
+    for line in (prev, cur):
+        try:
+            if line.kind is not LineKind.EXPRESSION:
+                avoid |= {v for v in solution_set(line, var) if v.is_number}
+        except Exception:
+            pass
+    pairs = []
+    if prev.kind is LineKind.EXPRESSION and cur.kind is LineKind.EXPRESSION:
+        pairs = [(prev.lhs_form, cur.lhs_form, prev.lhs, cur.lhs)]
+    elif prev.kind is LineKind.EQUATION and cur.kind is LineKind.EQUATION:
+        lhs_same = sp.expand(prev.lhs - cur.lhs) == 0
+        rhs_same = sp.expand(prev.rhs - cur.rhs) == 0
+        if lhs_same and not rhs_same:
+            pairs = [(prev.rhs_form, cur.rhs_form, prev.rhs, cur.rhs)]
+        elif rhs_same and not lhs_same:
+            pairs = [(prev.lhs_form, cur.lhs_form, prev.lhs, cur.lhs)]
+    for pf, cf, pv, cv in pairs:
+        if not (pv.has(var) or cv.has(var)):
+            continue
+        k = _sides_differ_at(pv, cv, var, avoid)
+        if k is not None:
+            return {"strategy": "value", "test_value": f"{fmt(var)} = {k}",
+                    "prev_side": fmt(pf), "student_side": fmt(cf)}
+    return {"strategy": "reverse", "prev_line": prev_text, "student_line": wrong_text}
+
+
+def _rename_var(text: str, old: str, new: str) -> str:
+    return _re.sub(rf"(?<![A-Za-z]){_re.escape(old)}(?![A-Za-z])", new, text)
+
+
+def parallel_example(step_text: str, misconception: str, seed: int = 101, avoid: tuple = ()) -> Optional[dict]:
+    """L4: same misconception, different numbers AND a different variable, worked correctly.
+    Verified by SymPy (the worked step is a VERIFIED transition)."""
+    line = parse_line(step_text)
+    var = problem_var(line)
+    if var is None:
+        return None
+    new_var = "y" if str(var) != "y" else "a"
+    for attempt in range(5):
+        q = transfer_question(step_text, misconception, seed=seed + attempt, avoid=avoid)
+        if not q:
+            continue
+        ql = parse_line(q)
+        right = None
+        for cand in _error_candidates(ql, var):
+            if cand.label == misconception and (cand.right or cand.right_text):
+                right = cand.right_text or fmt_eq(*cand.right)
+                break
+        if right is None:
+            right = next_valid_step(q)
+        if right is None or verify_lines(q, right.replace("±", "+-")).status is not _VS.VERIFIED:
+            continue
+        return {"example_question": _rename_var(q, str(var), new_var),
+                "example_step": _rename_var(right, str(var), new_var)}
+    return None
+
+
+BLANK = "□"
+
+
+def micro_step(prev_text: str, wrong_text: str, misconception: str) -> Optional[str]:
+    """L5: the broken step written correctly with ONE blank for the student to fill."""
+    prev, cur = parse_line(prev_text), parse_line(wrong_text)
+    var = problem_var(prev)
+    if not (prev.ok and cur.ok) or var is None or prev.kind is not LineKind.EQUATION:
+        return None
+    L, R = prev.lhs, prev.rhs
+
+    if misconception == "partial_distribution":
+        for node in sp.preorder_traversal(prev.lhs_form):
+            if isinstance(node, sp.Mul):
+                adds = [f for f in node.args if isinstance(f, sp.Add)]
+                if len(adds) == 1:
+                    outer = sp.Mul(*[f for f in node.args if f is not adds[0]])
+                    terms = [fmt(t) for t in adds[0].args]
+                    o = fmt(outer)
+                    shown = " + ".join([f"{o}·{t}" for t in terms[:-1]] + [f"{o}·{BLANK}"])
+                    return f"{fmt(node)} = {shown}"
+
+    found = _matching_candidate(prev, cur, var) if cur.kind is not None else None
+    cand: Optional[Candidate] = found[0] if found else None
+
+    if misconception == "sign_error_transposition" and cand and cand.label == misconception:
+        moved_left = sp.expand(L - cand.wrong[0]) != 0
+        if moved_left:
+            t = sp.expand(L - cand.wrong[0])
+            return f"{fmt(L - t)} = {fmt(prev.rhs_form)} {BLANK} {fmt(abs(t))}"
+        t = sp.expand(R - cand.wrong[1])
+        return f"{fmt(prev.lhs_form)} {BLANK} {fmt(abs(t))} = {fmt(R - t)}"
+
+    if misconception == "wrong_inverse_operation":
+        coeff, rest = L.as_coeff_Mul()
+        if rest == var and coeff not in (0, 1):
+            return f"{fmt(var)} = {fmt(R)} {BLANK} {fmt(coeff)}"
+
+    if misconception == "dropped_plus_minus" and L == var**2:
+        return f"{fmt(var)} = {BLANK}{fmt(sp.sqrt(R))}"
+
+    if misconception == "square_of_sum":
+        for node in sp.preorder_traversal(prev.lhs_form):
+            if isinstance(node, sp.Pow) and node.exp == 2 and isinstance(node.base, sp.Add):
+                a, *rest_terms = sorted(sp.Add.make_args(node.base.doit()), key=lambda t: not t.has(var))
+                b = sp.Add(*rest_terms)
+                return f"{fmt(node)} = {fmt(a**2)} + {BLANK} + {fmt(b**2)}"
+
+    if misconception == "divide_by_variable":
+        return f"{fmt(sp.expand(L - R))} = 0, so {fmt(var)}({BLANK}) = 0"
+
+    # Generic: the correct version with one number the student got wrong blanked out.
+    right = cand.right_text if cand and cand.right_text else (fmt_eq(*cand.right) if cand and cand.right else None)
+    if right:
+        wrong_nums = set(_re.findall(r"\d+(?:\.\d+)?", wrong_text))
+        for m in _re.finditer(r"\d+(?:\.\d+)?", right):
+            if m.group(0) not in wrong_nums:
+                return right[:m.start()] + BLANK + right[m.end():]
     return None

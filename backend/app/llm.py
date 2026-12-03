@@ -26,6 +26,8 @@ T = TypeVar("T", bound=BaseModel)
 ATTEMPTS_PER_MODEL = 2
 BACKOFF_S = 1.5
 COOLDOWN_S = 120.0   # skip a model this long after it was overloaded on every attempt
+TIMEOUT_S = {"GEMINI_OCR_MODEL": 40.0}   # per request; a hung call fails over like a 503
+DEFAULT_TIMEOUT_S = 20.0
 
 _cooldown_until: dict[str, float] = {}
 
@@ -80,6 +82,7 @@ def generate_json(
         response_schema=schema,
         temperature=temperature,
         system_instruction=system,
+        http_options=types.HttpOptions(timeout=int(1000 * TIMEOUT_S.get(model_env, DEFAULT_TIMEOUT_S))),
     )
     schema_failures = 0
     last_error = "no model tried"
@@ -105,9 +108,12 @@ def generate_json(
                     log.warning("Gemini model not found: %s", model)
                     break
                 raise LLMError(last_error) from None
-            except Exception as exc:  # network errors
+            except Exception as exc:  # network errors and timeouts
                 last_error = _safe(f"{model}: {type(exc).__name__}: {exc}")
                 log.warning("Gemini call failed, %s", last_error)
+                transient += 1
+                if transient == ATTEMPTS_PER_MODEL:
+                    _cooldown_until[model] = time.monotonic() + COOLDOWN_S
                 continue
             try:
                 return schema.model_validate_json(resp.text or ""), model

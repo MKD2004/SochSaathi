@@ -240,12 +240,19 @@ SochSaathi/
 - **Line layout:** assumes roughly one step per line, top to bottom.
 - **Leak protection** blocks direct, numeric and number-word leaks; indirect phrasing ("the number after three") is reduced, not eliminated.
 - **Misconception labels** can be wrong for unusual mistakes. A wrong label changes only the wording of a hint, never whether a step is marked right or wrong.
-- **Languages:** replies are English only for now. The leak guard already understands Hindi and Hinglish number words, but Hindi / Hinglish message templates and prompts are not finished.
-- **LLM availability:** if Gemini is overloaded, the app falls back to other models and then to safe template messages, so tutoring continues but replies are plainer and slower.
+- **Languages:** English, Hindi (Devanagari) and Hinglish are part of the design. Today the backend can switch a session's language (`POST /api/sessions/{id}/language`), Hinglish message templates exist for every message type, and the leak guard checks number words in all three languages ("four", "चार", "chaar"). Not finished: Hindi (Devanagari) templates and the language toggle in the UI, so the app in the demo replies in English. Maths always stays in standard notation in every language.
+- **Steps described only in words aren't checked:** a reply like "subtract 6 from 14, which gives 8" contains no equation, so the student is asked to write the line as maths. English with the line in it ("I subtract 6 from both sides: 2x = 8") works. This is deliberate: only maths the student actually wrote is judged, and the LLM never fills in a line on their behalf.
+- **LLM availability:** if Gemini is overloaded, the app falls back to other models and then to safe template messages, so tutoring continues but replies are plainer.
+- **Gemini was down for most of the build:** on 3–4 Dec 2026 every Gemini model we tried returned 503 / 504 / 429 errors for long stretches. Because of that, the following checks could not be run as planned:
+  - the simulated-student evaluation with Gemini playing the students and writing the tutor text (the run in `eval/results.md` uses code-scripted students and the safe templates);
+  - Gemini-written tutor messages across many sessions (only a few real Gemini replies were seen, including the Phase 5 check with 0 leaks);
+  - a larger hand-written photo set for break localisation (only one photo was read by Gemini);
+  - Hindi / Hinglish replies from Gemini end to end.
+  The demo uses a cached Gemini read of the demo photo (an earlier real read, reused for the same file), so it works during an outage. Everything decided by code (the verifier, policy, lifecycle and leak guard) does not need Gemini and is covered by the 240 tests.
 - **Prototype:** no accounts or long-term history, and it runs locally.
 
 ## Future work
-- Hindi (Devanagari) and Hinglish replies, switchable mid-session
+- Finish Hindi (Devanagari) templates and the in-app language toggle (EN / हिंदी / Hinglish), switchable mid-session
 - Gemini-played simulated students (the current run is code-scripted) and a 10-photo hand-written eval set with a break-localisation table
 - More Class 10 topics: pairs of linear equations, AP, and coordinate geometry using verifiable formulas
 - More Indian languages and voice input/output

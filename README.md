@@ -3,7 +3,7 @@
 
 *Soch* (thinking) + *Saathi* (companion): a companion for your thinking, not an answer machine.
 
-> 🎥 **Demo video (≤ 5 min):** `<!-- TODO: add link -->`
+> 🎥 **Demo video (≤ 5 min):** [watch on Google Drive](https://drive.google.com/file/d/1u4ok2PZt6Tt_cDcnrn68Qbk9lKyNZiLS/view?usp=sharing)
 > Built for the Seekho AI Intern Stage 1 assignment.
 
 ---

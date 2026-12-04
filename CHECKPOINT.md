@@ -3,8 +3,8 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 6 built; browser + real-Gemini verify pending (Gemini still 503/504 at 2026-12-04 ~09:00; Chrome extension not connected). Phase 5 real-LLM verify also still pending
-- **Last updated:** 2026-12-04 00:28 IST
+- **Current phase:** Phase 7 code + tests done (browser check pending); Phase 6 built; browser + real-Gemini verify pending (Gemini still 503/504 at 2026-12-04 ~09:00; Chrome extension not connected). Phase 5 real-LLM verify also still pending
+- **Last updated:** 2026-12-04 16:40 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -124,12 +124,13 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 7 — Stall ladder · budget 1 h · latest finish Fri 14:00
-- [ ] `stall.py`: expression-tree peeling into sub-problems (`2(x+3)=14` → `x+3=7`, `2×□=14`)
-- [ ] S3 valid first moves from SymPy
-- [ ] S1–S5 wired into policy/session; first typed line enters the normal verifier
-- [ ] `tests/test_stall.py`: `2(x+3)=14`, `3x+5=20`, `x²−5x+6=0`
+- [x] `stall.py`: expression-tree peeling into sub-problems (`2(x+3)=14` → `x+3=7`, `2×□=14`) — done 2026-12-04 16:38, commit 7fafef2
+- [x] S3 valid first moves from SymPy — done 2026-12-04 16:38, commit 7fafef2
+- [x] S1–S5 wired into policy/session; first typed line enters the normal verifier — done 2026-12-04 16:38, commit 7fafef2
+- [x] `tests/test_stall.py`: `2(x+3)=14`, `3x+5=20`, `x²−5x+6=0` — done 2026-12-04 16:38, commit 7fafef2
 
 **Verify:** `pytest tests/test_stall.py -q`; `blank.jpg` in the browser reaches the answer via sub-problems.
+- pytest part passes (28 tests; full suite 202). Browser part pending: no `blank.jpg` in `samples/`, Chrome extension not connected, Gemini 503/504. Blank page → S4 → `7` → `x = 4` is covered by `test_blank_page_s4_box_answer_counts_as_progress`.
 
 ---
 
@@ -216,3 +217,6 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-04 09:00 | Frontend is one `App.tsx` (4 screens + KaTeX `$...$` renderer) and one CSS file; only new dependency is `katex`. Confirm screen can also add/remove lines. Language toggle left to Phase 8 | Smallest frontend that covers §10; `/language` endpoint doesn't exist until Phase 8 |
 | 2026-12-04 09:00 | Highlight box is placed in % of the photo container; on phones the image is shrunk (never clipped) so the box stays on the right line | Clipping/scrolling the photo would misplace a %-positioned box |
 | 2026-12-04 09:00 | Phase 6 API flow tested with a scratch server that swaps `ocr.read_photo` for the demo lines (not committed) | Gemini returned 503/504 for every model; everything after OCR runs for real (templates used when render LLM fails) |
+| 2026-12-04 16:38 | S3 lists up to 3 moves built from what is written (expand, divide by the bracket's coefficient, move a written constant, collect x terms, quadratic → `= 0`, factorise), each checked VERIFIED; S4/S5 peel one layer (`c·□ = k`, `□ + c = k`, `□/n = k`; monic quadratic with integer roots → `□·△ = c, □ + △ = b`). No peel/moves → generic S3/S4/S5 wording | Moves must use numbers on the student's page (never "subtract 6" for `2(x+3)`); deeper peels not needed for Class 10 linear/quadratic |
+| 2026-12-04 16:38 | At S4/S5 a bare number (or `□ = n`) is rewritten to `<box> = n` (`7` → `x + 3 = 7`) before the verifier runs | Otherwise answering the box puzzle is judged UNKNOWN; a wrong box value becomes a normal live Break |
+| 2026-12-04 16:38 | Render slots named `*_text` are inserted as-is (code-made words with their own `$...$`) | S3's move list mixes words and maths; all other slots stay pure maths |

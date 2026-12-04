@@ -16,7 +16,7 @@ from typing import Optional
 
 from google.genai import types
 from PIL import Image, ImageOps, UnidentifiedImageError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import llm
 
@@ -130,3 +130,30 @@ def read_photo(img: Image.Image) -> tuple[ReadResult, Image.Image]:
         rotated_by=rotated,
         model=model,
     ), img
+
+
+# --- Read cache ------------------------------------------------------------------------
+# A photo Gemini has already read is not sent again: the same bytes give the same read
+# (and the demo keeps working through a model outage). Keyed by the SHA-256 of the upload;
+# only upright reads are cached, so the boxes always refer to the image as uploaded.
+
+def _cache_path(key: str):
+    from . import store
+    d = store.DATA_DIR / "ocr_cache"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{key}.json"
+
+
+def cached_read(key: str) -> Optional[ReadResult]:
+    p = _cache_path(key)
+    if not p.exists():
+        return None
+    try:
+        return ReadResult.model_validate_json(p.read_text(encoding="utf-8"))
+    except ValidationError:
+        return None
+
+
+def save_read(key: str, read: ReadResult) -> None:
+    if read.rotated_by == 0:
+        _cache_path(key).write_text(read.model_dump_json(), encoding="utf-8")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from pathlib import Path
@@ -25,6 +26,7 @@ from .session import active_bbox, progress, start_tutoring, step  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 
+log = logging.getLogger(__name__)
 app = FastAPI(title="SochSaathi", version="0.1.0")
 
 app.add_middleware(
@@ -72,7 +74,14 @@ def create_session(image: Optional[UploadFile] = File(None), question: Optional[
         data = image.file.read(ocr.MAX_UPLOAD_BYTES + 1)
         try:
             img = ocr.prepare_image(data)
-            read, upright = ocr.read_photo(img)
+            key = hashlib.sha256(data).hexdigest()
+            cached = ocr.cached_read(key)
+            if cached is not None:
+                log.info("OCR: cached read of this photo (originally by %s)", cached.model)
+                read, upright = cached, img
+            else:
+                read, upright = ocr.read_photo(img)
+                ocr.save_read(key, read)
         except ocr.OCRError as exc:
             raise HTTPException(exc.status, str(exc))
         image_path = store.uploads_dir() / f"{session_id}.jpg"

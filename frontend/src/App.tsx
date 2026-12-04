@@ -142,7 +142,9 @@ export default function App() {
   const [reply, setReply] = useState('')
   const chatEnd = useRef<HTMLDivElement>(null)
 
-  useEffect(() => chatEnd.current?.scrollIntoView({ behavior: 'smooth' }), [messages, summary])
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, summary])
 
   async function run(task: () => Promise<void>) {
     setBusy(true)

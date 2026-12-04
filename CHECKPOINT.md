@@ -3,8 +3,8 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 7 code + tests done (browser check pending); Phase 6 built; browser + real-Gemini verify pending (Gemini still 503/504 at 2026-12-04 ~09:00; Chrome extension not connected). Phase 5 real-LLM verify also still pending
-- **Last updated:** 2026-12-04 16:40 IST
+- **Current phase:** Phase 9 done (simulate.py, eval/results.md, 0 leaks); Phase 10 next
+- **Last updated:** 2026-12-04 17:30 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -144,10 +144,10 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 9 — Evaluation · budget 1 h · latest finish Fri 15:30
-- [ ] `scripts/simulate.py`: personas Quick, Stubborn, Guesser, Answer-seeker, Confused × ~5 problems (linear + quadratic)
-- [ ] Leak check on every tutor message in every run
-- [ ] Break localisation on `samples/labels.json`
-- [ ] `eval/results.md`: per-persona turns, max level, outcomes, leaks; localisation accuracy; false-break count
+- [x] `scripts/simulate.py`: personas Quick, Stubborn, Guesser, Answer-seeker, Confused × ~5 problems (linear + quadratic) — done 2026-12-04 17:30; 5 personas × 5 problems, personas scripted in code (fixed intents), real engine + render; templates because Gemini down (`--llm` for Gemini text)
+- [x] Leak check on every tutor message in every run — done 2026-12-04 17:30; independent audit (answer as `x = v`, protected-equivalent expressions, ignoring the student's own lines): 0 leaks
+- [~] Break localisation on `samples/labels.json` — only one photo (2 orientations): 2/2 breaks at the right lines, 0 false breaks, labels 2/2; no labels.json, so no accuracy figure
+- [x] `eval/results.md`: per-persona turns, max level, outcomes, leaks; localisation accuracy; false-break count — done 2026-12-04 17:30; per persona + every run tables
 
 **Verify:** `python scripts/simulate.py` writes `eval/results.md`; leaks = 0; every session ends in a defined outcome.
 

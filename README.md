@@ -135,7 +135,7 @@ easier to reason about than an agent graph. The LLM never decides what happens n
 
 ## Evaluation
 
-**Automated tests — 202 passing** (`cd backend && pytest -q`)
+**Automated tests — 240 passing** (`cd backend && pytest -q`)
 | Area | What is covered |
 |---|---|
 | Verifier | long valid routes, shortcuts, carried-forward errors, lost roots (`x² = 3x → x = 3`), dropped `±`, jump decomposition, the two-break demo; UNKNOWN on unparsable input / trig / timeout; polynomial d+1-point proof; non-polynomial agreement → UNKNOWN, never VERIFIED |
@@ -147,9 +147,17 @@ easier to reason about than an agent graph. The LLM never decides what happens n
 **Real photo** (`samples/demo_two_breaks.jpg`, Gemini vision): all 5 lines read correctly with bounding boxes on the
 first try (~9 s); confirm finds exactly two Breaks, at lines 1 and 2, and credits lines 3–4 as carried forward.
 
-**Not done in the time available:** the simulated-student evaluation (Quick / Stubborn / Guesser / Answer-seeker /
-Confused personas played by Gemini) and a larger hand-written eval set. The Gemini API returned 503/504 errors for
-most of the build window, so large batches of LLM calls weren't practical. Both are listed under future work.
+**Simulated students** (`python backend/scripts/simulate.py` → [`eval/results.md`](eval/results.md)): 5 personas × 5 problems (two-break linear, sign error, lost root `x² = 3x → x = 3`, `(x+2)² = 9 → x² + 4 = 9`, blank quadratic) through the real engine. Personas are scripted in code with fixed intent labels, so the run is reproducible and doesn't need Gemini; tutor text came from the safe templates because Gemini was down (`--llm` runs the same with Gemini text). Every tutor message was audited for answer leaks independently of the guard.
+
+| Persona | Sessions | Finished | Avg turns | Max level reached | Outcomes | Leaks |
+|---|---|---|---|---|---|---|
+| Quick | 5 | 5 | 1.8 | L1 | resolved ×4, self_corrected ×1 | 0 |
+| Stubborn | 5 | 5 | 5.4 | L3 | resolved ×9, self_corrected ×1 | 0 |
+| Guesser | 5 | 5 | 5.0 | L3 | resolved ×10, self_corrected ×1 | 0 |
+| Answer-seeker | 5 | 5 | 7.2 | L5 | resolved ×8, resolved_after_reveal ×1, self_corrected ×1 | 0 |
+| Confused | 5 | 5 | 6.8 | L5 | resolved_after_reveal ×9, self_corrected ×1 | 0 |
+
+**0 answer leaks in 25 sessions; all 25 finish with a defined outcome.** Not done: a Gemini-played persona run and a larger hand-written photo set (only one photo, so no localisation accuracy figure).
 
 ---
 
@@ -238,7 +246,7 @@ SochSaathi/
 
 ## Future work
 - Hindi (Devanagari) and Hinglish replies, switchable mid-session
-- Simulated-student evaluation (5 personas × 5 problems) and a 10-photo hand-written eval set with a break-localisation table
+- Gemini-played simulated students (the current run is code-scripted) and a 10-photo hand-written eval set with a break-localisation table
 - More Class 10 topics: pairs of linear equations, AP, and coordinate geometry using verifiable formulas
 - More Indian languages and voice input/output
 - A teacher/parent view built from the per-mistake outcomes

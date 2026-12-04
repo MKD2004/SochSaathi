@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
 from .models import Session
+
+log = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _ID = re.compile(r"^[a-f0-9]{32}$")
@@ -38,9 +42,22 @@ def save(session: Session) -> None:
     with _lock:
         _cache[session.id] = session
         path = _sessions_dir() / f"{session.id}.json"
+        data = session.model_dump_json(indent=2)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(session.model_dump_json(indent=2), encoding="utf-8")
-        tmp.replace(path)
+        tmp.write_text(data, encoding="utf-8")
+        # Sync tools (OneDrive, Dropbox) briefly lock files on Windows: retry, then write in place.
+        # The in-memory cache is the source of truth while the server runs, so this never fails a turn.
+        for attempt in range(5):
+            try:
+                tmp.replace(path)
+                return
+            except PermissionError:
+                time.sleep(0.05 * (attempt + 1))
+        try:
+            path.write_text(data, encoding="utf-8")
+            tmp.unlink(missing_ok=True)
+        except OSError as exc:
+            log.warning("could not persist session %s: %s", session.id, exc)
 
 
 def load(session_id: str) -> Optional[Session]:

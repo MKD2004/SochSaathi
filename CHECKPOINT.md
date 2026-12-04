@@ -4,7 +4,7 @@
 
 ## Current status
 - **Current phase:** Phase 9 done (simulate.py, eval/results.md, 0 leaks); Phase 10 next
-- **Last updated:** 2026-12-04 18:25 IST
+- **Last updated:** 2026-12-04 23:44 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
@@ -135,8 +135,8 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 8 — Languages · budget 45 min · latest finish Fri 14:45
-- [x] `language` on session + `POST /language` + UI toggle — done 2026-12-04 18:25: EN / हिंदी / Hinglish toggle in the header, switchable mid-session, browser-verified; field + endpoint done 2026-12-04 16:50 (tested); UI toggle not yet (frontend untouched while the demo is recorded)
-- [x] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged — done 2026-12-04 18:25: `hi.json` (Devanagari, all 30 kinds, no number words, tested); Hinglish templates done 2026-12-04 16:50 (all 30 kinds, same slots as EN, no number words; prompt already names the language). Devanagari Hindi cut (cut line 2)
+- [x] `language` on session + `POST /language` + UI toggle — done 2026-12-04 23:44: EN / हिंदी / Hinglish toggle in the header, switchable mid-session, browser-verified; field + endpoint done 2026-12-04 16:50 (tested); UI toggle not yet (frontend untouched while the demo is recorded)
+- [x] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged — done 2026-12-04 23:44: `hi.json` (Devanagari, all 30 kinds, no number words, tested); Hinglish templates done 2026-12-04 16:50 (all 30 kinds, same slots as EN, no number words; prompt already names the language). Devanagari Hindi cut (cut line 2)
 - [x] Leak guard number words for Hindi / Hinglish active — done in Phase 5 (b47961e); language passed through from the session
 
 **Verify:** the same Break produces sensible EN, हिंदी and Hinglish messages; leak tests still pass.

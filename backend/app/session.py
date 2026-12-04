@@ -17,6 +17,7 @@ from typing import Callable, Optional
 
 from . import policy
 from .generators import transfer_question
+from .stall import box_answer_lines
 from .mathparse import parse_line
 from .models import (
     MAX_LEVEL, TERMINAL_STATUSES, Action, ActionType, Intent, Outcome, Session, Step, Turn,
@@ -565,6 +566,8 @@ def step(session: Session, text: str, classify: Classifier, render: Renderer,
         raise ValueError("no active unit")
 
     reply = classify(text, unit, session)
+    if unit.type is UnitType.STALL and unit.level >= 4 and unit.frontier:   # "7" answers the S4 box puzzle
+        reply.math_lines = box_answer_lines(unit.frontier.raw_latex, reply.math_lines)
     j = judge(unit, session, reply.math_lines, diagnose)
     policy.update_counters(unit, j.verdict, reply.intent)
     action = policy.next_action(unit, j.verdict, reply.intent)

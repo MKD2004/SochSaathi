@@ -18,6 +18,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from . import leak_guard, llm
+from . import stall
 from .generators import micro_step, parallel_example, self_check
 from .mathparse import parse_line
 from .models import ActionType as A, Intent, Session, Unit, UnitStatus, UnitType
@@ -56,6 +57,9 @@ KINDS: dict[str, str] = {
     "stall_S3": "Ask them to name one operation they could do to both sides of {frontier} to make it simpler.",
     "stall_S4": "Suggest looking at a simpler piece of {frontier} first, then ask what they would do.",
     "stall_S5": "Ask them to connect the simpler idea back to {frontier} and write the next line.",
+    "stall_S3_moves": "Offer these possible first moves for {frontier}, saying any one of them is fine: {moves_text}. Ask them to pick one and write the line they get.",
+    "stall_S4_sub": "Make it simpler: show the puzzle {sub_problem} (the box shapes stand for unknown numbers) and ask what number goes in each box.",
+    "stall_S5_rebuild": "Connect the puzzle back to their problem: ask them to fill in the box in {rebuild} and write that line.",
     "stall_progress": "Say {fixed_line} is correct and ask what comes next.",
     "stall_reveal": "Show the next line together: {revealed_step}. Ask them to carry on from there.",
     "clarify": "Say you couldn't read {unclear_line} as maths (not that it is wrong). Ask them to rewrite it clearly, e.g. using ^ for powers.",
@@ -102,8 +106,13 @@ def to_tex(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _slot(name: str, value: str) -> str:
+    # `*_text` slots are code-made words that already carry their own $...$ maths
+    return value if name.endswith("_text") else f"${to_tex(value)}$"
+
+
 def fill(text: str, slots: dict[str, str]) -> str:
-    return re.sub(r"\{([a-z_]+)\}", lambda m: f"${to_tex(slots[m.group(1)])}$" if m.group(1) in slots else m.group(0), text)
+    return re.sub(r"\{([a-z_]+)\}", lambda m: _slot(m.group(1), slots[m.group(1)]) if m.group(1) in slots else m.group(0), text)
 
 
 # ---------------------------------------------------------------------------
@@ -135,6 +144,12 @@ def level_part(unit: Unit, session: Session, facts: Optional[dict] = None) -> Pa
     facts = dict(facts or {})
     if unit.type is UnitType.STALL:
         frontier = (unit.frontier or session.frontier).raw_latex
+        if unit.level == 3 and (moves := stall.first_moves(frontier)):
+            return Part("stall_S3_moves", {"frontier": frontier, "moves_text": stall.moves_text(moves)}, facts)
+        if unit.level in (4, 5) and (pl := stall.peel(frontier)):
+            if unit.level == 4:
+                return Part("stall_S4_sub", {"sub_problem": pl.sub_problem}, facts)
+            return Part("stall_S5_rebuild", {"rebuild": pl.rebuild}, facts)
         return Part(f"stall_S{unit.level}", {"frontier": frontier}, facts)
 
     prev, wrong = unit.from_step.raw_latex, unit.to_step.raw_latex

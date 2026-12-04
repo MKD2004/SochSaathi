@@ -25,5 +25,8 @@
   "nudge": "Have a go at writing your next line as maths.",
   "redirect": "Let's come back to the maths problem.",
   "pause": "Let's stop here for now. Come back whenever you're ready, and we'll carry on.",
-  "done": "Well done, you've finished this problem! Have a look at the summary to see what you fixed."
+  "done": "Well done, you've finished this problem! Have a look at the summary to see what you fixed.",
+  "stall_S3_moves": "Here are moves that would work on {frontier}: {moves_text}. Any one is fine. Pick one and write the line you get.",
+  "stall_S4_sub": "Let's try a simpler puzzle first: {sub_problem}. What number goes in each box?",
+  "stall_S5_rebuild": "Now connect it back to your problem: fill in the box in {rebuild} and write that line."
 }

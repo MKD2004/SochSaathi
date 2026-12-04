@@ -10,6 +10,12 @@ type SummaryUnit = { unit_id: number; label: string; misconception: string; outc
 type Summary = { solved: boolean; units: SummaryUnit[]; self_corrected: string[]; patterns: string[]; unverified: string[]; flagged: number }
 type Msg = { from: 'tutor' | 'student'; text: string }
 type Screen = 'upload' | 'confirm' | 'tutor'
+type Lang = 'en' | 'hi' | 'hinglish'
+const LANGS: { code: Lang; label: string }[] = [
+  { code: 'en', label: 'EN' },
+  { code: 'hi', label: 'हिंदी' },
+  { code: 'hinglish', label: 'Hinglish' },
+]
 
 // Turns the backend's {detail} errors (and network failures) into one kind sentence.
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -140,6 +146,7 @@ export default function App() {
   const [status, setStatus] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [reply, setReply] = useState('')
+  const [language, setLanguage] = useState<Lang>('en')
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -166,6 +173,7 @@ export default function App() {
     const d = await api<{ session_id: string; image_url: string; question: Line | null; steps: Line[] }>(
       '/api/sessions', { method: 'POST', body: form })
     setSessionId(d.session_id)
+    if (language !== 'en') await api(`/api/sessions/${d.session_id}/language`, postJson({ language }))
     setImageUrl(d.image_url)
     setQuestion(d.question ?? { latex: '', bbox: null, readable: false, message: "I couldn't find the question on the photo — please type it." })
     setLines(d.steps)
@@ -212,6 +220,14 @@ export default function App() {
     setDebugRows((r) => [...r, d.debug])
   })
 
+  // Switchable at any time: the next tutor message uses the new language (maths stays the same).
+  const changeLanguage = (lang: Lang) => {
+    setLanguage(lang)
+    if (sessionId && screen !== 'upload') {
+      api(`/api/sessions/${sessionId}/language`, postJson({ language: lang })).catch((e) => setError((e as Error).message))
+    }
+  }
+
   const restart = () => {
     setScreen('upload'); setFile(null); setTypedQuestion(''); setMessages([]); setSummary(null); setError(null)
   }
@@ -225,6 +241,12 @@ export default function App() {
     <main className={`app ${screen}`}>
       <header>
         <h1>SochSaathi</h1>
+        <div className="lang" role="group" aria-label="Tutor language">
+          {LANGS.map((l) => (
+            <button key={l.code} className={language === l.code ? 'on' : ''} aria-pressed={language === l.code}
+              onClick={() => changeLanguage(l.code)}>{l.label}</button>
+          ))}
+        </div>
         {screen === 'tutor' && (
           <button className="link" onClick={() => setShowDebug((v) => !v)}>{showDebug ? 'hide debug' : 'debug'}</button>
         )}

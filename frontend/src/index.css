@@ -60,3 +60,11 @@ button.link { background: none; color: #2f6f4f; padding: 0.2rem 0.4rem; align-se
   .photo { position: static; width: fit-content; margin: 0 auto; }
   .photo img { width: auto; max-width: 100%; max-height: 45vh; }
 }
+
+/* Language toggle (EN / हिंदी / Hinglish) */
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header h1 { margin-right: auto; }
+.lang { display: inline-flex; border: 1px solid #cfd8d3; border-radius: 999px; overflow: hidden; }
+.lang button { background: #fff; border: 0; padding: 4px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; color: inherit; }
+.lang button + button { border-left: 1px solid #cfd8d3; }
+.lang button.on { background: #2f6f4f; color: #fff; }

@@ -49,3 +49,43 @@ def test_language_endpoint(tmp_path, monkeypatch):
     assert client.post(f"/api/sessions/{'b' * 32}/language", json={"language": "hinglish"}).json() == {"language": "hinglish"}
     assert store.load("b" * 32).language == "hinglish"
     assert client.post(f"/api/sessions/{'b' * 32}/language", json={"language": "fr"}).status_code == 422
+
+
+# --- Hindi (Devanagari) -----------------------------------------------------------------
+HINDI = json.loads((TEMPLATES / "hi.json").read_text(encoding="utf-8"))
+
+
+def test_hindi_covers_every_kind_with_the_same_slots():
+    assert HINDI.keys() == EN.keys()
+    for kind, text in HINDI.items():
+        assert _slots(text) == _slots(EN[kind]), kind
+        assert re.search(r"[\u0900-\u097F]", text), kind          # written in Devanagari
+
+
+@pytest.mark.parametrize("kind", sorted(HINDI))
+def test_hindi_templates_contain_no_numbers(kind):
+    words = re.sub(r"\{[a-z_]+\}", "", HINDI[kind])
+    assert leak_guard.numbers_in(words, language="hi") == []
+
+
+def test_hindi_session_uses_hindi_template_with_maths_unchanged(monkeypatch):
+    monkeypatch.setattr(render.llm, "generate_json", lambda *a, **k: (_ for _ in ()).throw(llm.LLMError("offline")))
+    st = Student()
+    st.s.language = "hi"
+    msg = render.opening(st.s)
+    assert msg.startswith("चलो अपने पेज की इस लाइन को देखते हैं: $2x + 3 = 14$")
+
+
+def test_switching_language_mid_session_changes_the_next_message(monkeypatch):
+    monkeypatch.setattr(render.llm, "generate_json", lambda *a, **k: (_ for _ in ()).throw(llm.LLMError("offline")))
+    st = Student()
+    first = render.opening(st.s)
+    st.s.language = "hi"
+    second = render.opening(st.s)
+    st.s.language = "hinglish"
+    third = render.opening(st.s)
+    assert first.startswith("Let's") and second.startswith("चलो") and third.startswith("Chalo")
+
+
+def test_hindi_number_word_leak_is_caught():
+    assert any(n.value == 4 for n in leak_guard.numbers_in("उत्तर चार है", language="hi"))

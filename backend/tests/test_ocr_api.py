@@ -263,3 +263,44 @@ def test_hung_request_fails_over_to_the_backup_model(models_env, monkeypatch):
     _, model = llm.generate_json(["x"], ocr.OCRResult)
     assert model == "backup" and fake.calls == ["main", "main", "backup"]
     assert llm._cooldown_until.get("main", 0) > 0          # the hung model cools down too
+
+
+def test_typed_working_without_a_photo(client):
+    r = client.post("/api/sessions", data={"question": "2(x+3) = 14"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["image_url"] is None and body["steps"] == [] and body["question"]["latex"] == "2(x+3) = 14"
+    conf = _confirm(client, body["session_id"], [{"latex": "2x + 3 = 14"}]).json()
+    assert [(u["type"], u["to_line"]) for u in conf["units"]] == [("break", 1), ("stall", None)]
+    assert conf["bbox"] is None
+
+
+def test_no_photo_and_no_question_is_refused(client):
+    assert client.post("/api/sessions", data={}).status_code == 400
+
+
+def test_text_calls_fail_fast_when_every_model_is_cooling_down(models_env, monkeypatch):
+    fake = FakeClient([])
+    monkeypatch.setattr(llm, "_get_client", lambda: fake)
+    llm._cooldown_until.update({"main": llm.time.monotonic() + 60, "backup": llm.time.monotonic() + 60})
+    with pytest.raises(llm.LLMError):
+        llm.generate_json(["x"], ocr.OCRResult)
+    assert fake.calls == []                               # the template answers at once
+
+
+def test_ocr_still_tries_cooling_models(models_env, monkeypatch):
+    fake = FakeClient([DEMO_OCR.model_dump_json()])
+    monkeypatch.setattr(llm, "_get_client", lambda: fake)
+    llm._cooldown_until.update({"main": llm.time.monotonic() + 60, "backup": llm.time.monotonic() + 60})
+    _, model = llm.generate_json(["x"], ocr.OCRResult, model_env="GEMINI_OCR_MODEL")
+    assert model == "main"
+
+
+def test_text_calls_stop_at_the_time_budget(models_env, monkeypatch):
+    clock = iter([0.0, 0.0, 5.0, 13.0, 20.0, 30.0])
+    monkeypatch.setattr(llm.time, "monotonic", lambda: next(clock))
+    fake = FakeClient([_server_error(), _server_error(), _server_error(), _server_error()])
+    monkeypatch.setattr(llm, "_get_client", lambda: fake)
+    with pytest.raises(llm.LLMError, match="budget"):
+        llm.generate_json(["x"], ocr.OCRResult)
+    assert len(fake.calls) < 4

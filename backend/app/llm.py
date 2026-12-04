@@ -27,7 +27,9 @@ ATTEMPTS_PER_MODEL = 2
 BACKOFF_S = 1.5
 COOLDOWN_S = 120.0   # skip a model this long after it was overloaded on every attempt
 TIMEOUT_S = {"GEMINI_OCR_MODEL": 40.0}   # per request; a hung call fails over like a 503
-DEFAULT_TIMEOUT_S = 20.0
+DEFAULT_TIMEOUT_S = 10.0
+BUDGET_S = {"GEMINI_OCR_MODEL": 90.0}   # whole call, all models; text calls have a template to fall back on
+DEFAULT_BUDGET_S = 12.0
 
 _cooldown_until: dict[str, float] = {}
 
@@ -88,10 +90,16 @@ def generate_json(
     last_error = "no model tried"
     candidates = models_for(model_env)
     now = time.monotonic()
+    deadline = now + BUDGET_S.get(model_env, DEFAULT_BUDGET_S)
     ready = [m for m in candidates if _cooldown_until.get(m, 0) <= now]
-    for model in ready or candidates:   # if all are cooling down, try them anyway
+    if not ready and model_env != "GEMINI_OCR_MODEL":
+        # Text calls have a code fallback: don't make the student wait on models we know are down.
+        raise LLMError("all models cooling down after recent failures")
+    for model in ready or candidates:   # OCR has no fallback, so it tries cooling models anyway
         transient = 0
         for attempt in range(ATTEMPTS_PER_MODEL):
+            if time.monotonic() >= deadline:
+                raise LLMError(f"time budget used up; last error: {last_error}")
             try:
                 resp = client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as exc:
@@ -102,7 +110,7 @@ def generate_json(
                     if transient == ATTEMPTS_PER_MODEL:
                         _cooldown_until[model] = time.monotonic() + COOLDOWN_S
                     if attempt + 1 < ATTEMPTS_PER_MODEL:
-                        time.sleep(BACKOFF_S * (attempt + 1))
+                        time.sleep(min(BACKOFF_S * (attempt + 1), max(0.0, deadline - time.monotonic())))
                     continue
                 if exc.code == 404:
                     log.warning("Gemini model not found: %s", model)

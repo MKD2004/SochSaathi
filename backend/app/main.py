@@ -60,31 +60,39 @@ def _line_check(index: int, latex: str, bbox=None) -> dict:
 # ---------------------------------------------------------------------------
 
 @app.post("/api/sessions")
-def create_session(image: UploadFile = File(...), question: Optional[str] = Form(None)) -> dict:
-    data = image.file.read(ocr.MAX_UPLOAD_BYTES + 1)
-    try:
-        img = ocr.prepare_image(data)
-        read, upright = ocr.read_photo(img)
-    except ocr.OCRError as exc:
-        raise HTTPException(exc.status, str(exc))
-
-    session_id = uuid.uuid4().hex
-    image_path = store.uploads_dir() / f"{session_id}.jpg"
-    image_path.write_bytes(ocr.to_jpeg(upright))
-
+def create_session(image: Optional[UploadFile] = File(None), question: Optional[str] = Form(None)) -> dict:
+    """With a photo: read it. Without one (typed working, or when the model is down): the
+    student types every line on the confirm screen."""
     typed = (question or "").strip()
-    q_text = typed or read.question
-    session = Session(id=session_id, image_path=str(image_path), status="confirming")
-    store.save(session)
+    session_id = uuid.uuid4().hex
+    session = Session(id=session_id, status="confirming")
+    steps, annotations, rotated, q_bbox, q_read = [], [], 0, None, ""
 
+    if image is not None and image.filename:
+        data = image.file.read(ocr.MAX_UPLOAD_BYTES + 1)
+        try:
+            img = ocr.prepare_image(data)
+            read, upright = ocr.read_photo(img)
+        except ocr.OCRError as exc:
+            raise HTTPException(exc.status, str(exc))
+        image_path = store.uploads_dir() / f"{session_id}.jpg"
+        image_path.write_bytes(ocr.to_jpeg(upright))
+        session.image_path = str(image_path)
+        steps = [_line_check(i, s.latex, s.bbox) for i, s in enumerate(read.steps, start=1)]
+        annotations, rotated, q_bbox, q_read = read.annotations, read.rotated_by, read.question_bbox, read.question
+    elif not typed:
+        raise HTTPException(400, "Upload a photo of your working, or type the question.")
+
+    store.save(session)
+    q_text = typed or q_read
     return {
         "session_id": session_id,
-        "question": _line_check(0, q_text, None if typed else read.question_bbox) if q_text else None,
+        "question": _line_check(0, q_text, None if typed else q_bbox) if q_text else None,
         "question_missing": not q_text,
-        "steps": [_line_check(i, s.latex, s.bbox) for i, s in enumerate(read.steps, start=1)],
-        "annotations": read.annotations,
-        "rotated_by": read.rotated_by,
-        "image_url": f"/api/sessions/{session_id}/image",
+        "steps": steps,
+        "annotations": annotations,
+        "rotated_by": rotated,
+        "image_url": f"/api/sessions/{session_id}/image" if session.image_path else None,
     }
 
 

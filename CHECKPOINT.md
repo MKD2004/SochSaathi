@@ -103,7 +103,7 @@ git grep -n "AIza" || echo "no keys"                                            
 - [x] `render.py`: prompts in `prompts/`; maths only via slots inserted after generation — done 2026-12-04 00:28, commit b47961e
 - [x] `leak_guard.py`: number allowlist (digits, fractions, decimals, EN/HI/Hinglish number words), expression check vs `protected` + solution set, one retry then template — done 2026-12-04 00:28, commit b47961e
 - [x] `templates/`: safe fallback message per level × language — done 2026-12-04 00:28, commit b47961e
-- [!] `POST /api/sessions/{id}/reply` wired end-to-end — wired and tested with template rendering (b47961e); real-Gemini run BLOCKED: all models 503/429 at 00:20 (see Blockers)
+- [x] `POST /api/sessions/{id}/reply` wired end-to-end — done 2026-12-04 16:47: `scripts/demo_conversation.py quick` on the real photo with gemini-3.6-flash reached `x = 4` in 3 turns, Break 2 SELF_CORRECTED, render:llm on every turn, leaks=0
 - [x] `tests/test_leak_guard.py`: "x equals 4", "the value is four", "divide 8 by 2", "x = 8/2", "चार", "chaar" rejected; question/student numbers allowed; parallel example allowed; double failure → template — done 2026-12-04 00:28, commit b47961e
 
 **Verify:** `pytest -q` → all pass; a scripted real-LLM conversation on the demo photo reaches `x = 4` with no leak.
@@ -179,7 +179,7 @@ git grep -n "AIza" || echo "no keys"                                            
 ## Blockers
 | Date / time | Phase | Blocker | Resolution |
 |---|---|---|---|
-| 2026-12-04 00:20 | 5 | Verify needs a real-Gemini conversation; every model returned 503 (3.8/3.6/3.5-flash, 3.5/3.1-flash-lite) or 429 (3.7-flash). The app failed kindly (502 "couldn't read your photo right now") | Retry `python scripts/demo_conversation.py quick` and `... confused` when Gemini recovers |
+| 2026-12-04 00:20 | 5 | Verify needs a real-Gemini conversation; every model returned 503 (3.8/3.6/3.5-flash, 3.5/3.1-flash-lite) or 429 (3.7-flash). The app failed kindly (502 "couldn't read your photo right now") | Resolved 16:47: quick run passed with gemini-3.6-flash (3.8 still 504s); some 429 rate-limit retries seen |
 
 ## Decisions log
 | Date / time | Change from spec | Reason |

@@ -1,5 +1,6 @@
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  font-size: 17px;
   line-height: 1.5;
   color: #1f2933;
   background: #fafaf7;
@@ -8,7 +9,54 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 
-.app { max-width: 720px; margin: 0 auto; padding: 2rem 1rem; }
-.status { font-size: 0.9rem; }
-.status-ok { color: #1a7f37; }
-.status-down { color: #b42318; }
+.app { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+.app.upload { max-width: 560px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 1.4rem; margin: 0.3rem 0 0.8rem; }
+h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+
+.card { background: #fff; border: 1px solid #e3e3dc; border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+input { font: inherit; padding: 0.55rem 0.7rem; border: 1px solid #c8c8c0; border-radius: 8px; width: 100%; }
+button { font: inherit; padding: 0.6rem 1rem; border: 0; border-radius: 8px; background: #2f6f4f; color: #fff; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.link { background: none; color: #2f6f4f; padding: 0.2rem 0.4rem; align-self: flex-start; }
+.row { display: flex; gap: 0.5rem; align-items: center; }
+.hint { color: #5b6670; font-size: 0.9rem; margin: 0; }
+.error { background: #fff4e5; border: 1px solid #f5c26b; border-radius: 8px; padding: 0.6rem 0.8rem; }
+
+.file { border: 2px dashed #c8c8c0; border-radius: 10px; padding: 1.4rem; text-align: center; cursor: pointer; font-size: 1rem; }
+.file input { display: none; }
+
+/* yellow, not red: an unreadable line is our limitation, not the student's mistake */
+.unreadable input { background: #fff8d6; border-color: #e0b400; }
+.unreadable small { color: #7a5d00; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.photo { position: relative; line-height: 0; border-radius: 10px; overflow: hidden; border: 1px solid #e3e3dc; position: sticky; top: 0.5rem; }
+.photo img { width: 100%; height: auto; display: block; }
+.highlight { position: absolute; border: 3px solid #f0a500; background: rgba(255, 200, 0, 0.18); border-radius: 6px; transition: all 0.3s; }
+
+.progress { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-bottom: 0.8rem; font-size: 0.9rem; }
+.progress .active { font-weight: 600; color: #2f6f4f; }
+
+.chat { display: flex; flex-direction: column; gap: 0.6rem; }
+.bubble { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; max-width: 92%; white-space: pre-wrap; }
+.bubble.tutor { background: #fff; border: 1px solid #e3e3dc; align-self: flex-start; }
+.bubble.student { background: #e3f1e8; align-self: flex-end; }
+.typing { color: #8a949c; }
+.composer { position: sticky; bottom: 0; background: #fafaf7; padding: 0.4rem 0; }
+
+.summary { background: #fff; border: 2px solid #2f6f4f; border-radius: 12px; padding: 1rem; }
+.summary ul { padding-left: 1.1rem; }
+
+.debug { margin-top: 1rem; font: 0.8rem/1.4 ui-monospace, Consolas, monospace; background: #1f2933; color: #e3e3dc; padding: 0.7rem; border-radius: 8px; overflow-x: auto; }
+.debug table { border-collapse: collapse; margin-top: 0.4rem; }
+.debug th, .debug td { text-align: left; padding: 0.15rem 0.6rem 0.15rem 0; white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .split { grid-template-columns: 1fr; }
+  /* shrink the image, never clip it, so % highlight positions stay right */
+  .photo { position: static; width: fit-content; margin: 0 auto; }
+  .photo img { width: auto; max-width: 100%; max-height: 45vh; }
+}

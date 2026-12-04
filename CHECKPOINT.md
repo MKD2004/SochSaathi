@@ -3,7 +3,7 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 5, waiting on the real-Gemini verify (Phase 0 still open: sample photos + a successful Gemini call; see Decisions log)
+- **Current phase:** Phase 6 built; browser + real-Gemini verify pending (Gemini still 503/504 at 2026-12-04 ~09:00; Chrome extension not connected). Phase 5 real-LLM verify also still pending
 - **Last updated:** 2026-12-04 00:28 IST
 - **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
@@ -111,13 +111,13 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 6 — Frontend · budget 2 h · latest finish Fri 13:00
-- [ ] Upload screen (file / camera, optional question)
-- [ ] Confirm screen (editable lines, yellow UNKNOWN lines)
-- [ ] Tutor screen: photo with highlight box (0–1000 → pixels), progress strip, chat with KaTeX
-- [ ] Debug panel toggle (verdict, intent, action, level, unit status)
-- [ ] Summary card
-- [ ] Mobile layout check at 390 px width
-- [ ] Errors shown kindly (upload failure, model failure)
+- [ ] Upload screen (file / camera, optional question) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [ ] Confirm screen (editable lines, yellow UNKNOWN lines) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [ ] Tutor screen: photo with highlight box (0–1000 → pixels), progress strip, chat with KaTeX — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [ ] Debug panel toggle (verdict, intent, action, level, unit status) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [ ] Summary card — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [ ] Mobile layout check at 390 px width — CSS stacks photo above chat under 700 px; not yet seen in a browser
+- [ ] Errors shown kindly (upload failure, model failure) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
 
 **Verify:** full Quick-student flow in the browser on `demo_two_breaks.jpg`, start to summary.
 
@@ -213,3 +213,6 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-04 00:28 | Templates are per message kind (27 kinds: each ladder level plus resolved/reveal/clarify/…) × language, in `app/templates/{lang}.json`; hi/hinglish fall back to en until Phase 8 | Messages after a fix combine two parts (praise + next unit's hint), so templates are per part, not just per level |
 | 2026-12-04 00:28 | Gemini requests time out (40 s OCR, 20 s text); a timeout counts as a transient error (fail over + cooldown) | A backup model accepted a request and never answered; without a timeout the API hung |
 | 2026-12-04 00:28 | `scripts/demo_conversation.py` (quick / confused) runs the real API + Gemini on a photo and audits every tutor message for leaks independently of the guard | Phase 5 verify; reused in Phase 9 |
+| 2026-12-04 09:00 | Frontend is one `App.tsx` (4 screens + KaTeX `$...$` renderer) and one CSS file; only new dependency is `katex`. Confirm screen can also add/remove lines. Language toggle left to Phase 8 | Smallest frontend that covers §10; `/language` endpoint doesn't exist until Phase 8 |
+| 2026-12-04 09:00 | Highlight box is placed in % of the photo container; on phones the image is shrunk (never clipped) so the box stays on the right line | Clipping/scrolling the photo would misplace a %-positioned box |
+| 2026-12-04 09:00 | Phase 6 API flow tested with a scratch server that swaps `ocr.read_photo` for the demo lines (not committed) | Gemini returned 503/504 for every model; everything after OCR runs for real (templates used when render LLM fails) |

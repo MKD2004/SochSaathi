@@ -135,9 +135,9 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 8 — Languages · budget 45 min · latest finish Fri 14:45
-- [ ] `language` on session + `POST /language` + UI toggle
-- [ ] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged
-- [ ] Leak guard number words for Hindi / Hinglish active
+- [~] `language` on session + `POST /language` + UI toggle — field + endpoint done 2026-12-04 16:50 (tested); UI toggle not yet (frontend untouched while the demo is recorded)
+- [~] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged — Hinglish templates done 2026-12-04 16:50 (all 30 kinds, same slots as EN, no number words; prompt already names the language). Devanagari Hindi cut (cut line 2)
+- [x] Leak guard number words for Hindi / Hinglish active — done in Phase 5 (b47961e); language passed through from the session
 
 **Verify:** the same Break produces sensible EN, हिंदी and Hinglish messages; leak tests still pass.
 

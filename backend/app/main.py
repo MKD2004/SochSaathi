@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -197,6 +197,19 @@ def reply(session_id: str, req: ReplyRequest) -> dict:
         "debug": result.debug,
         "summary": session.summary,
     }
+
+
+class LanguageRequest(BaseModel):
+    language: Literal["en", "hi", "hinglish"]
+
+
+@app.post("/api/sessions/{session_id}/language")
+def set_language(session_id: str, req: LanguageRequest) -> dict:
+    with _lock_for(session_id):
+        session = _get_session(session_id)
+        session.language = req.language
+        store.save(session)
+    return {"language": session.language}
 
 
 @app.get("/api/sessions/{session_id}")

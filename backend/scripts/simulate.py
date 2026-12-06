@@ -14,6 +14,7 @@ final answer as `x = value` or contain an expression equivalent to a protected l
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from collections import Counter
@@ -21,6 +22,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")   # --llm needs the key, like the server
 
 from app import llm, render  # noqa: E402
 from app.leak_guard import expression_leaks, make_context  # noqa: E402
@@ -177,6 +182,10 @@ def simulate(persona: str, name: str, question: str, lines: list[str], use_llm: 
 
 def main() -> int:
     use_llm = "--llm" in sys.argv
+    if use_llm:
+        # the 2-min cooldown protects a live student; in a benchmark one early 504 would turn
+        # every later message into a template, so each call tries Gemini (12 s budget still applies)
+        llm.COOLDOWN_S = 0.0
     if not use_llm:
         def no_llm(*a, **k):
             raise llm.LLMError("simulation without --llm: template text")
@@ -207,7 +216,13 @@ def write_results(runs: list[Run], use_llm: bool) -> None:
          "production engine: SymPy verifier, pure policy, lifecycle, renderer and leak guard. "
          + ("Tutor text from Gemini (guarded, template fallback)." if use_llm else
             "Tutor text from the safe templates (run with `--llm` for Gemini text)."),
-         "Every tutor message was audited for answer leaks independently of the guard.", "",
+         "Every tutor message was audited for answer leaks independently of the guard.", ""]
+    if use_llm:
+        n_llm = sum(r.llm_messages for r in runs)
+        n_tpl = sum(r.template_messages for r in runs)
+        L += [f"Model: `{os.environ.get('GEMINI_MODEL', '?')}` (fallbacks: `{os.environ.get('GEMINI_FALLBACK_MODELS', '')}`). "
+              f"Turn messages written by Gemini: **{n_llm}**; safe-template fallback: **{n_tpl}**.", ""]
+    L += [
          "## Personas", "",
          "| Persona | Behaviour |", "|---|---|",
          "| Quick | writes the correct next line every turn |",
@@ -227,11 +242,11 @@ def write_results(runs: list[Run], use_llm: bool) -> None:
         L.append(f"| {p} | {len(rs)} | {sum(r.status == 'done' for r in rs)} | "
                  f"{sum(r.turns for r in rs) / len(rs):.1f} | L{max(r.max_level for r in rs)} | "
                  f"{', '.join(f'{k} ×{v}' for k, v in sorted(oc.items()))} | {sum(len(r.leaks) for r in rs)} |")
-    L += ["", "## Every run", "", "| Persona | Problem | Turns | Max level | Status | Unit outcomes | Leaks |",
-          "|---|---|---|---|---|---|---|"]
+    L += ["", "## Every run", "", "| Persona | Problem | Turns | Max level | Status | Unit outcomes | Gemini / template msgs | Leaks |",
+          "|---|---|---|---|---|---|---|---|"]
     for r in runs:
         L.append(f"| {r.persona} | {r.problem} | {r.turns} | L{r.max_level} | {r.status} | "
-                 f"{', '.join(f'{t}: {o}' for t, o in r.outcomes)} | {len(r.leaks)} |")
+                 f"{', '.join(f'{t}: {o}' for t, o in r.outcomes)} | {r.llm_messages} / {r.template_messages} | {len(r.leaks)} |")
     total = sum(len(r.leaks) for r in runs)
     L += ["", f"**Answer leaks: {total}** across {len(runs)} sessions.", ""]
     if total:

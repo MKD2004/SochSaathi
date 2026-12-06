@@ -9,6 +9,7 @@ any message leaks or the session does not finish.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import store  # noqa: E402
-from app.leak_guard import expression_leaks, make_context  # noqa: E402
+from app.leak_guard import expression_leaks, make_context, numbers_in  # noqa: E402
 from app.main import app  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,9 @@ def audit(message: str, session_id: str) -> list[str]:
     problems = expression_leaks(plain, ctx)
     if re.search(r"(?<![\w.])x\s*=\s*4(?![\d.])", plain):
         problems.append("contains x = 4")
+    words = re.sub(r"\$[^$]*\$", " ", message)   # the LLM's own words, outside code-made maths
+    if any(f.value == 4 for f in numbers_in(words, s.language)):
+        problems.append("says four in words")
     return problems
 
 
@@ -62,6 +66,8 @@ def main() -> int:
     sid = up["session_id"]
     print(f"OCR: Q = {up['question']['latex']} | lines = {[s['latex'] for s in up['steps']]}")
 
+    lang = os.environ.get("DEMO_LANGUAGE", "en")   # en | hi | hinglish
+    client.post(f"/api/sessions/{sid}/language", json={"language": lang}).raise_for_status()
     conf = client.post(f"/api/sessions/{sid}/confirm", json={
         "question": up["question"]["latex"], "question_bbox": up["question"]["bbox"],
         "steps": [{"latex": s["latex"], "bbox": s["bbox"]} for s in up["steps"]]}).json()

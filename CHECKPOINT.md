@@ -3,9 +3,9 @@
 > **Claude Code: read this file at the start of every session and before every task.**
 
 ## Current status
-- **Current phase:** Phase 9 done (simulate.py, eval/results.md, 0 leaks); Phase 10 next
-- **Last updated:** 2026-12-04 23:44 IST
-- **Last commit:** a785094 phase 2: math parser, SymPy verifier, break/stall detection, jump decomposition
+- **Current phase:** Phase 10 in progress (README, demo video and key scan done; fresh-clone test and submission record open). Phase 6 has two unchecked items (mobile layout, error display)
+- **Last updated:** 2026-12-09 IST
+- **Last phase commit:** 98a28ce phase 8: Hindi (Devanagari) templates, EN / हिंदी / Hinglish toggle (see `git log` for later doc commits)
 - **Deadline:** Fri 4 Dec 2026, **final push by 17:15 IST** (hard deadline 18:00)
 
 ---
@@ -96,7 +96,7 @@ git grep -n "AIza" || echo "no keys"                                            
 
 ---
 
-## Phase 5 — LLM layer + leak guard · budget 2 h · latest finish Fri 11:00
+## Phase 5 — LLM layer + leak guard ✅ · budget 2 h · latest finish Fri 11:00
 - [x] `intent.py`: JSON schema `{intent, math_lines[]}` with the 5 fixed labels — done 2026-12-04 00:28, commit b47961e
 - [x] `diagnose.py`: deterministic rules in `taxonomy.py` first; LLM fallback with fixed taxonomy / `other` — done 2026-12-04 00:28, commit b47961e
 - [x] Code generators: L3 test value / reverse-check, L4 parallel example templates per misconception (SymPy-checked), L5 micro-step, reveal, transfer question — done 2026-12-04 00:28, commit b47961e
@@ -111,13 +111,13 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 6 — Frontend · budget 2 h · latest finish Fri 13:00
-- [ ] Upload screen (file / camera, optional question) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
-- [ ] Confirm screen (editable lines, yellow UNKNOWN lines) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
-- [ ] Tutor screen: photo with highlight box (0–1000 → pixels), progress strip, chat with KaTeX — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
-- [ ] Debug panel toggle (verdict, intent, action, level, unit status) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
-- [ ] Summary card — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
-- [ ] Mobile layout check at 390 px width — CSS stacks photo above chat under 700 px; not yet seen in a browser
-- [ ] Errors shown kindly (upload failure, model failure) — built (`frontend/src/App.tsx`), type-checks + builds; API flow verified via the Vite proxy with stubbed OCR; visual browser check pending
+- [x] Upload screen (file / camera, optional question) — done 2026-12-04 17:56: used in the browser for the recorded demo video (Quick and Confused flows, start to summary), commit afc8dac
+- [x] Confirm screen (editable lines, yellow UNKNOWN lines) — done 2026-12-04 17:56: used in the browser for the recorded demo video (Quick and Confused flows, start to summary), commit afc8dac
+- [x] Tutor screen: photo with highlight box (0–1000 → pixels), progress strip, chat with KaTeX — done 2026-12-04 17:56: used in the browser for the recorded demo video (Quick and Confused flows, start to summary), commit afc8dac
+- [x] Debug panel toggle (verdict, intent, action, level, unit status) — done 2026-12-04 17:56: used in the browser for the recorded demo video (Quick and Confused flows, start to summary), commit afc8dac
+- [x] Summary card — done 2026-12-04 17:56: used in the browser for the recorded demo video (Quick and Confused flows, start to summary), commit afc8dac
+- [ ] Mobile layout check at 390 px width — CSS stacks photo above chat under 700 px; not yet checked in a browser at 390 px
+- [ ] Errors shown kindly (upload failure, model failure) — built (`frontend/src/App.tsx`); the API returns a kind 502 message on model failure (see Blockers), but the error display has not been checked in a browser
 
 **Verify:** full Quick-student flow in the browser on `demo_two_breaks.jpg`, start to summary.
 
@@ -134,16 +134,16 @@ git grep -n "AIza" || echo "no keys"                                            
 
 ---
 
-## Phase 8 — Languages · budget 45 min · latest finish Fri 14:45
-- [x] `language` on session + `POST /language` + UI toggle — done 2026-12-04 23:44: EN / हिंदी / Hinglish toggle in the header, switchable mid-session, browser-verified; field + endpoint done 2026-12-04 16:50 (tested); UI toggle not yet (frontend untouched while the demo is recorded)
-- [x] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged — done 2026-12-04 23:44: `hi.json` (Devanagari, all 30 kinds, no number words, tested); Hinglish templates done 2026-12-04 16:50 (all 30 kinds, same slots as EN, no number words; prompt already names the language). Devanagari Hindi cut (cut line 2)
+## Phase 8 — Languages ✅ · budget 45 min · latest finish Fri 14:45
+- [x] `language` on session + `POST /language` + UI toggle — done 2026-12-04 23:44, commit 98a28ce: EN / हिंदी / Hinglish toggle in the header, switchable mid-session, browser-verified (field + endpoint done earlier, 2026-12-04 16:50, commit de60b86)
+- [x] `render.py` prompts and templates for `hi` and `hinglish`; maths unchanged — done 2026-12-04 23:44, commit 98a28ce: `hi.json` (Devanagari) and `hinglish.json` both cover all 30 message kinds, same slots as EN, no number words, tested; the render prompt names the language. (Cut line 2 was applied at 16:50 and reversed at 23:44 when Devanagari Hindi was added.) Gemini-written Hindi / Hinglish checked on the full Quick demo conversation on 2026-12-06 (0 leaks), not at simulation scale
 - [x] Leak guard number words for Hindi / Hinglish active — done in Phase 5 (b47961e); language passed through from the session
 
 **Verify:** the same Break produces sensible EN, हिंदी and Hinglish messages; leak tests still pass.
 
 ---
 
-## Phase 9 — Evaluation · budget 1 h · latest finish Fri 15:30
+## Phase 9 — Evaluation ✅ · budget 1 h · latest finish Fri 15:30
 - [x] `scripts/simulate.py`: personas Quick, Stubborn, Guesser, Answer-seeker, Confused × ~5 problems (linear + quadratic) — done 2026-12-04 17:30; 5 personas × 5 problems, personas scripted in code (fixed intents), real engine + render; templates because Gemini down (`--llm` for Gemini text)
 - [x] Leak check on every tutor message in every run — done 2026-12-04 17:30; independent audit (answer as `x = v`, protected-equivalent expressions, ignoring the student's own lines): 0 leaks
 - [~] Break localisation on `samples/labels.json` — only one photo (2 orientations): 2/2 breaks at the right lines, 0 false breaks, labels 2/2; no labels.json, so no accuracy figure
@@ -154,12 +154,12 @@ git grep -n "AIza" || echo "no keys"                                            
 ---
 
 ## Phase 10 — README, demo, submit · budget 1.5 h · latest finish Fri 17:15
-- [ ] Fill every `TODO` placeholder in README.md (demo link, eval tables, credits)
-- [ ] README: setup steps, `.env.example`, approach (principles, Break/Stall, policy, leak guard, why no agent framework), architecture diagram, eval tables, limitations, future work, **credits** for all libraries
-- [ ] Demo video ≤ 5 min: Student 1 (quick) and Student 2 (stays confused → reveal → transfer), debug panel visible, one Hindi/Hinglish exchange; link in README
-- [ ] Fresh-clone test: follow README from scratch on a clean folder
-- [ ] `git log -p | grep -i "api_key\|AIza"` → nothing
-- [ ] Final push **before 17:15 IST**; repo is public; link replied to the assignment email
+- [x] Fill every `TODO` placeholder in README.md (demo link, eval tables, credits) — done 2026-12-04 17:56, commit afc8dac; checked 2026-12-09: no `TODO` left
+- [x] README: setup steps, `.env.example`, approach (principles, Break/Stall, policy, leak guard, why no agent framework), architecture diagram, eval tables, limitations, future work, **credits** for all libraries — done 2026-12-04 18:03, commit c8beb0d
+- [ ] Demo video ≤ 5 min: Student 1 (quick) and Student 2 (stays confused → reveal → transfer), debug panel visible, one Hindi/Hinglish exchange; link in README — recorded and linked 2026-12-04 17:56 (afc8dac); English only, because it was recorded before the language toggle existed, so the Hindi/Hinglish exchange is missing
+- [ ] Fresh-clone test: follow README from scratch on a clean folder — not done yet
+- [x] `git log -p | grep -i "api_key\|AIza"` → nothing — done 2026-12-09: no key in history (`AIza` only in this file's checklist; `api_key` only as the SDK argument name and a test name); `.env` never committed
+- [ ] Final push **before 17:15 IST**; repo is public; link replied to the assignment email — README + demo link pushed 17:56–18:03 (after 17:15, before the 18:00 deadline); Phase 8 pushed 23:44 (after the deadline); repo public / email reply not recorded here
 
 **Verify:** fresh clone runs; PRD §7.3 acceptance criteria all ticked.
 
@@ -211,7 +211,7 @@ git grep -n "AIza" || echo "no keys"                                            
 | 2026-12-04 00:28 | Expression check: an equation leaks if it is the same equation as a protected line (side-by-side, not just the same solution set) and was not written by the student/question; a solved form leaks if it states an answer value; an expression leaks if it equals a side of a protected line that nobody wrote | "Equivalent" by solution set would match every valid line of the problem, including the question itself |
 | 2026-12-04 00:28 | Intent: a reply that is only maths skips the LLM (intent ATTEMPT); lines the LLM extracts must appear in the student's text, else they are dropped (regex extraction as fallback); LLM failure → ATTEMPT | The LLM must never correct a student's maths; ATTEMPT never escalates on its own |
 | 2026-12-04 00:28 | Generated examples and transfer questions never reuse the answer's numbers | Otherwise a parallel example like `4(y+6)` would put the answer value in a slot |
-| 2026-12-04 00:28 | Templates are per message kind (27 kinds: each ladder level plus resolved/reveal/clarify/…) × language, in `app/templates/{lang}.json`; hi/hinglish fall back to en until Phase 8 | Messages after a fix combine two parts (praise + next unit's hint), so templates are per part, not just per level |
+| 2026-12-04 00:28 | Templates are per message kind (27 kinds at the time; 30 by Phase 8: each ladder level plus resolved/reveal/clarify/…) × language, in `app/templates/{lang}.json`; hi/hinglish fall back to en until Phase 8 | Messages after a fix combine two parts (praise + next unit's hint), so templates are per part, not just per level |
 | 2026-12-04 00:28 | Gemini requests time out (40 s OCR, 20 s text); a timeout counts as a transient error (fail over + cooldown) | A backup model accepted a request and never answered; without a timeout the API hung |
 | 2026-12-04 00:28 | `scripts/demo_conversation.py` (quick / confused) runs the real API + Gemini on a photo and audits every tutor message for leaks independently of the guard | Phase 5 verify; reused in Phase 9 |
 | 2026-12-04 09:00 | Frontend is one `App.tsx` (4 screens + KaTeX `$...$` renderer) and one CSS file; only new dependency is `katex`. Confirm screen can also add/remove lines. Language toggle left to Phase 8 | Smallest frontend that covers §10; `/language` endpoint doesn't exist until Phase 8 |

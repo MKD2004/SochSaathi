@@ -303,12 +303,12 @@ Upload photo ──► Confirm lines ──► Tutor loop ───────�
 
 ### 7.3 Acceptance criteria (definition of done)
 - [ ] Fresh clone + README setup steps → app runs locally
-- [ ] Two-break demo photo: both breaks found at the correct lines; carried-forward steps credited
-- [ ] Quick-student flow resolves in ≤ 3 turns, with Break 2 self-corrected
-- [ ] Confused-student flow goes through the ladder → reveal → transfer → resolved, with Break 2 starting faded
-- [ ] Blank-page photo starts a Stall and the student can reach the answer through sub-problems
-- [ ] Hindi and Hinglish replies work
-- [ ] All tests pass; `eval/results.md` shows 0 leaks and 0 false breaks
-- [ ] No API keys in git history; `.env.example` present
-- [ ] README: setup, approach, architecture, eval results, limitations, credits, demo link
-- [ ] Final commit pushed before 5:15 PM IST Fri 4 Dec
+- [x] Two-break demo photo: both breaks found at the correct lines; carried-forward steps credited (`eval/results.md`)
+- [x] Quick-student flow resolves in ≤ 3 turns, with Break 2 self-corrected (real Gemini run, Phase 5; demo video)
+- [x] Confused-student flow goes through the ladder → reveal → transfer → resolved, with Break 2 starting faded (`test_session.py`; demo video)
+- [ ] Blank-page photo starts a Stall and the student can reach the answer through sub-problems (covered by `test_stall.py` with typed input; no blank photo tried yet)
+- [x] Hindi and Hinglish replies work (templates tested; Gemini-written replies checked on the Quick demo conversation, 0 leaks; not tested at scale)
+- [x] All tests pass; `eval/results.md` shows 0 leaks and 0 false breaks (274 passed, 2026-12-09)
+- [x] No API keys in git history; `.env.example` present (history scanned 2026-12-09)
+- [x] README: setup, approach, architecture, eval results, limitations, credits, demo link
+- [ ] Final commit pushed before 5:15 PM IST Fri 4 Dec (README and demo link pushed 17:56–18:03; language work pushed 23:44)
